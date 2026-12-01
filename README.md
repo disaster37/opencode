@@ -1,0 +1,2 @@
+# opencode
+Share opencode settings
