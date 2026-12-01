@@ -19,6 +19,6 @@ jobs:
         run: |
           curl -fsSL https://dl.dagger.io/dagger/install.sh | BIN_DIR=/usr/local/bin sh
       - name: Run release
-        run: dagger call {{.DaggerModuleName}} release --github-token=env:GITHUB_TOKEN
+        run: dagger call {{.AppName}} release --github-token=env:GITHUB_TOKEN
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

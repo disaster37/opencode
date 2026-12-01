@@ -8,10 +8,10 @@ functions you run locally. No build logic lives in YAML.
 Runs on every push and pull request. It checks out the code, installs the Dagger CLI, and runs the aggregate pipeline:
 
 ```yaml
-- run: dagger call ci ci
+- run: dagger call <app> ci
 ```
 
-`dagger call ci ci` = Lint + Test (`-race`) + Build + Vuln. If it passes locally, it passes here.
+`dagger call <app> ci` = Lint + Test (`-race`) + Build + Vuln. If it passes locally, it passes here.
 
 ## `release.yml`
 
@@ -19,7 +19,7 @@ Runs on tags matching `v*`. It needs full git history (`fetch-depth: 0`) and a G
 the release and upload artifacts:
 
 ```yaml
-- run: dagger call ci release --github-token=env:GITHUB_TOKEN
+- run: dagger call <app> release --github-token=env:GITHUB_TOKEN
 ```
 
 The Go module cache and goreleaser cache are mounted as Dagger cache volumes so repeat runs are fast.

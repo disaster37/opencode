@@ -13,8 +13,9 @@ by Dagger CLI **v1.0.0-beta.30** and the current Go SDK docs (`docs/current_docs
   `dagger.toml` under `[modules.<name>]`.
 - Module init: **`dagger module init go --name <name>`** (after `dagger module install dagger.io/sdk/go`). This is the
   current command; `dagger develop` is the legacy flow and is not used here.
-- Call: **`dagger call <name> <function>`** (e.g. `dagger call ci ci`). `dagger api call <name> <function>` is the
-  explicit GraphQL form; the shorthand `dagger call` is what the Makefile and CI use.
+- Call: **`dagger call <module-name> <function>`** (e.g. `dagger call my-app ci`). `dagger api call <module-name> <function>` is the
+  explicit GraphQL form; the shorthand `dagger call` is what the Makefile and CI use. The `<module-name>` is the app
+  name (`{{.AppName}}`), the same value passed to `dagger module init go --name`.
 
 If your installed Dagger CLI differs, run `dagger module init --help` and `dagger call --help` and adjust the commands
 accordingly — the module source below is SDK-version-stable.
@@ -30,7 +31,7 @@ package main
 import (
 	"context"
 
-	"dagger/<name>/internal/dagger"
+	"dagger/<app>/internal/dagger"
 )
 
 type <DaggerModuleName> struct {

@@ -14,4 +14,4 @@ jobs:
         run: |
           curl -fsSL https://dl.dagger.io/dagger/install.sh | BIN_DIR=/usr/local/bin sh
       - name: Run pipeline
-        run: dagger call {{.DaggerModuleName}} ci
+        run: dagger call {{.AppName}} ci

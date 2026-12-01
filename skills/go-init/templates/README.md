@@ -16,19 +16,19 @@ identically on your machine and in CI.
 ```
 cmd/{{.AppName}}/   thin entrypoint
 internal/           application packages
-dagger/             Dagger pipeline (lint/test/build/vuln/release)
+.dagger/            Dagger pipeline (lint/test/build/vuln/release)
 ```
 
 ## Dagger functions
 
 | Command | Description |
 | --- | --- |
-| `dagger call {{.DaggerModuleName}} lint` | Run golangci-lint. |
-| `dagger call {{.DaggerModuleName}} test` | Run tests with `-race`. |
-| `dagger call {{.DaggerModuleName}} build` | Build binaries. |
-| `dagger call {{.DaggerModuleName}} vuln` | Run govulncheck. |
-| `dagger call {{.DaggerModuleName}} ci` | Lint + test + build + vuln. |
-| `dagger call {{.DaggerModuleName}} release` | Run GoReleaser (tag-driven). |
+| `dagger call {{.AppName}} lint` | Run golangci-lint. |
+| `dagger call {{.AppName}} test` | Run tests with `-race`. |
+| `dagger call {{.AppName}} build` | Build binaries. |
+| `dagger call {{.AppName}} vuln` | Run govulncheck. |
+| `dagger call {{.AppName}} ci` | Lint + test + build + vuln. |
+| `dagger call {{.AppName}} release` | Run GoReleaser (tag-driven). |
 
 ## License
 

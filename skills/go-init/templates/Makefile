@@ -1,6 +1,6 @@
 # All build/test/lint/release steps run through Dagger so local and CI
 # results are identical. `fmt` stays local for a fast edit loop.
-DAGGER_MODULE ?= {{.DaggerModuleName}}
+DAGGER_MODULE ?= {{.AppName}}
 
 .PHONY: fmt lint test build vuln ci release
 
