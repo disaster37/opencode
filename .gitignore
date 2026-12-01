@@ -1,0 +1,21 @@
+# Secrets — never commit
+secrets/
+
+# Machine-local files (plugin install + service credential)
+service.json
+package.json
+package-lock.json
+bun.lock
+node_modules/
+
+# Backups / editor swap files
+*.bak
+*.bak.*
+*-backup
+*~
+.*.sw?
+*.swo
+*.swn
+
+# OpenCode local plan scratch (including this plan)
+.opencode/plans/
