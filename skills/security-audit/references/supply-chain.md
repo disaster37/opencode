@@ -43,6 +43,20 @@ coverage limitation.
 - Go `//go:generate` directives or `go run` in build scripts that fetch remote code. Risk:
   build-time RCE. Review and pin.
 
+## Obfuscation, persistence, and exfiltration
+
+Keep this scoped to supply-chain review; do not let it dominate the audit.
+
+- **Obfuscated payloads:** base64/hex decode-then-exec, encrypted or XOR blobs with a local
+  decryptor, minified code in otherwise unminified contexts, and long encoded one-liners. Risk:
+  hidden code execution. Decode statically where safe and never execute it.
+- **Persistence/backdoor patterns:** cron edits, systemd units, shell startup files, git hooks,
+  npm lifecycle hooks, and CI steps that fetch and run remote code. Risk: persistence after the
+  initial compromise. Trace who can write these files and whether the content is pinned.
+- **Data exfiltration:** unknown domains/IPs, pastebins, raw gists, URL shorteners, and telemetry
+  that sends source code, environment variables, or credentials. Risk: data loss. Identify the
+  destination, payload, and trigger before reporting.
+
 ## Registries and dependency sources
 
 - Custom registries in `.npmrc`, `.yarnrc`, `GOPROXY`, `GONOSUMDB`, or pip config. Risk:

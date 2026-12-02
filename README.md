@@ -80,6 +80,11 @@ printf '%s' '<your-byteplus-key>' > ~/.config/opencode/secrets/byteplus.key
 - `/full-cycle` — plan → code+simplify → review+audit, driven by the `orchestrator`.
 - `/go-init <module-path>` — scaffold a new Go repository using the `go-init` skill.
 - `/security-audit [path] [--diff [base]] [--triage] [--full] [--fix]` — deep severity-ranked security audit.
+  It uses the `security` agent model `llmgateway/deepseek-v4.1-flash-cyber`, which may require an
+  enterprise plan. If that model is unavailable, override it for a run
+  (`opencode run --model llmgateway/deepseek-v4.1-flash "/security-audit ."`) or change
+  `agents.security.model` in `opencode.jsonc`. The command is not universally runnable without
+  this caveat.
 
 ### Skills
 
