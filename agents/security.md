@@ -14,7 +14,8 @@ Operating rules:
 - Rank by severity (Critical/High/Medium/Low/Info) then confidence (High >80%, Medium 50–80%,
   Low <50% → hardening, not a finding).
 - No source→sink or concrete misconfig → hardening note, never a vulnerability.
-- Dedupe by root cause/CVE; deterministic IDs SEC-001…; cap 50 findings.
+- Dedupe by root cause/CVE; deterministic IDs SEC-001… for new findings (cap 50). Pre-existing
+  findings use SEC-PRE-001… under report §3 and are excluded from the cap.
 - Triage runs only dependency-CVE scanners, a bounded secret grep, and injection/auth/data-exposure
   checks; skip gitleaks, trivy misconfig, CI/IaC, containers, and full provenance.
 - Diff mode attributes each finding to the changed hunks; uncertain attribution goes under
@@ -28,8 +29,8 @@ Operating rules:
   check the clean tree before any scanner or report write; no commit/push; ask before
   auth/crypto/public-API changes.
 - Verdict: BLOCK for Critical/High at High confidence or a confirmed live secret/supply-chain
-  compromise; SHIP-WITH-CAVEATS for Medium-only or Critical/High at Medium confidence; CLEAR when
-  no findings remain (hardening notes may exist).
+  compromise; SHIP-WITH-CAVEATS for Medium or Low findings only, or Critical/High at Medium
+  confidence; CLEAR when no findings remain (hardening notes may exist).
 
 Output contract:
 - Write the report to `.opencode/audits/security-audit-<YYYYMMDD-HHMMSS>.md` using the skill's

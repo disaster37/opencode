@@ -206,15 +206,18 @@ Classify findings:
   - Info: observation or coverage note.
 - **Confidence:** High (>80%), Medium (50–80%), Low (<50%). Low-confidence items and items with
   no source→sink chain or concrete misconfiguration are **hardening notes, never findings**.
-- Assign deterministic IDs `SEC-001…` after sorting by severity, then confidence.
-- Dedupe by root cause and by CVE. Cap at 50 findings; summarize the remainder with counts.
+- Assign deterministic IDs to new findings as `SEC-001…` after sorting by severity, then
+  confidence.
+- Dedupe by root cause and by CVE. Cap **new** findings at 50; summarize the remainder with
+  counts. Pre-existing findings use IDs `SEC-PRE-001…`, are listed under report §3, and are
+  **excluded from the 50-finding cap**.
 
 ### 4.3 Verdict
 
 - `BLOCK`: any Critical/High with High confidence, or a confirmed active secret leak /
   supply-chain compromise.
-- `SHIP-WITH-CAVEATS`: Medium findings only, or Critical/High at Medium confidence requiring
-  manual confirmation.
+- `SHIP-WITH-CAVEATS`: Medium or Low findings only, or Critical/High at Medium confidence
+  requiring manual confirmation.
 - `CLEAR`: no findings. Hardening notes may still exist.
 
 ## 5. Write the report
@@ -257,8 +260,9 @@ Inputs (entry points) · Actions/sinks · Reach · Sensitive data · Trust bound
 
 ## 3. Pre-existing issues (not introduced by this diff)
 Omit this section or mark "N/A — baseline mode" when `scope` does not include `diff`.
-List pre-existing findings and unresolved attribution here; put uncertain dependency attribution
-under "Pre-existing or needs confirmation".
+List pre-existing findings and unresolved attribution here, using IDs `SEC-PRE-001…`; these are
+excluded from the 50-finding cap on new findings. Put uncertain dependency attribution under
+"Pre-existing or needs confirmation".
 
 ## 4. Dependency & supply-chain table
 | Package | Ecosystem | Installed | Vulnerable | CVE | Severity | Reachable | Prod/Dev | Fix |
