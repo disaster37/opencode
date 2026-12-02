@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{{.AppName}}</title>
+    <!-- go-init placeholder: replaced by `npm --prefix web run build` / `dagger call {{.AppName}} ci` -->
+  </head>
+  <body>
+    <!--
+      The UI has not been built yet. Build it with:
+        npm --prefix web install
+        npm --prefix web run build
+      or run the full pipeline:
+        dagger call {{.AppName}} ci
+      This placeholder embeds so the Go module compiles before the first UI build.
+    -->
+    <main>
+      <h1>{{.AppName}}</h1>
+      <p>UI not built. Run <code>npm --prefix web run build</code> or <code>dagger call {{.AppName}} ci</code>.</p>
+    </main>
+  </body>
+</html>

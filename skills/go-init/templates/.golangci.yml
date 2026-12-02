@@ -1,0 +1,33 @@
+version: "2"
+
+linters:
+  default: standard
+  enable:
+    - bodyclose
+    - errorlint
+    - gocritic
+    - gosec
+    - misspell
+    - noctx
+    - revive
+    - unconvert
+    - unparam
+    - wastedassign
+  exclusions:
+    # Keep the Go linters out of the frontend tree. `web/node_modules` ships a
+    # vendored Go package (flatted/golang) that would otherwise be linted, and
+    # `web/.nuxt`/`web/.output` hold generated Nuxt artifacts.
+    paths:
+      - web/node_modules
+      - web/.nuxt
+      - web/.output
+      - internal/web/static
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

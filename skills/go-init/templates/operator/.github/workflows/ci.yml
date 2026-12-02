@@ -1,0 +1,20 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Dagger
+        run: |
+          curl -fsSL https://dl.dagger.io/dagger/install.sh | BIN_DIR=/usr/local/bin sh
+      - name: Run pipeline
+        # --src belongs to the module constructor, before the function name.
+        # Flag placement can vary slightly by Dagger CLI version; check
+        # `dagger call --help` if your installed CLI differs.
+        run: dagger call {{.AppName}} --src . ci --version 0.0.0

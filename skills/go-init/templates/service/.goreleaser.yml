@@ -1,0 +1,48 @@
+version: 2
+
+project_name: {{.AppName}}
+
+before:
+  hooks:
+    # Dagger's `release` builds the UI and injects it into internal/web/static
+    # (sourceWithUI) before GoReleaser runs, so this container is Go-only and
+    # there are no npm hooks. A local `goreleaser` run without Dagger must run
+    # `npm --prefix web run build` first.
+    - go mod tidy
+
+builds:
+  - id: {{.AppName}}
+    main: ./cmd/{{.AppName}}
+    binary: {{.AppName}}
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X main.version={{.Version}}
+    goos:
+      - linux
+      - darwin
+    goarch:
+      - amd64
+      - arm64
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - id: {{.AppName}}
+    formats:
+      - tar.gz
+
+checksum:
+  name_template: "checksums.txt"
+
+gomod:
+  proxy: true
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^chore:"

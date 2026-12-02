@@ -1,0 +1,73 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "llmgateway/deepseek-v4-pro",
+  // small_model (V1) -> built-in title agent override
+  "agents": {
+    "title": {
+      "model": "llmgateway/deepseek-v4-flash"
+    },
+    "orchestrator": {
+      "model": "llmgateway/deepseek-v4.1-flash"
+    },
+    "architect": {
+      // alternatives: llmgateway/gemini-4-carbon
+      "model": "llmgateway/deepseek-v4-pro"
+    },
+    "coder": {
+      // alternatives: llmgateway/mimo-v2.6-flash, llmgateway/mistral-large-4
+      "model": "llmgateway/deepseek-v4.1-flash"
+    },
+    "code-reviewer": {
+      // alternatives: llmgateway/glm-5.3-flash
+      "model": "llmgateway/deepseek-v4-pro"
+    },
+    "security": {
+      // alternatives: byteplus/deepseek-v4-pro
+      "model": "llmgateway/deepseek-v4.1-flash-cyber"
+    }
+  },
+  "compaction": {
+    "auto": true,
+    "keep": { "tokens": 15000 },
+    "buffer": 20000
+  },
+  // external_directory allowlist (V1 `permission.external_directory` -> V2 `permissions`).
+  // Allow-by-default in V2; kept here as documented intent.
+  "permissions": [
+    { "action": "external_directory", "resource": "/tmp/*", "effect": "allow" },
+    { "action": "external_directory", "resource": "/go/*", "effect": "allow" },
+    { "action": "external_directory", "resource": "/projects/*", "effect": "allow" }
+  ],
+  "mcp": {
+    "servers": {
+      "context7": { "type": "remote", "url": "https://mcp.context7.com/mcp" },
+      "playwright": {
+        "type": "local",
+        "command": ["npx", "-y", "@playwright/mcp@latest", "--headless"]
+      },
+      "headroom": {
+        "type": "local",
+        "command": ["/home/user/.local/bin/headroom", "mcp", "serve"]
+      }
+    }
+  },
+  "providers": {
+    "headroom": {
+      "package": "aisdk:@ai-sdk/openai-compatible",
+      "name": "Headroom Proxy",
+      "settings": { "baseURL": "http://127.0.0.1:8787/v1" },
+      "models": {
+        "gpt-4o": {
+          "modelID": "GPT-4o",
+          "name": "GPT-4o",
+          "limit": { "context": 128000, "output": 16384 }
+        },
+        "gpt-4.1": {
+          "modelID": "GPT-4.1",
+          "name": "GPT-4.1",
+          "limit": { "context": 1048576, "output": 32768 }
+        }
+      }
+    }
+  }
+}

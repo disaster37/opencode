@@ -1,0 +1,44 @@
+version: 2
+
+project_name: {{.AppName}}
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - id: {{.AppName}}
+    main: ./cmd/{{.AppName}}
+    binary: {{.AppName}}
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X main.version={{.Version}}
+    goos:
+      - linux
+      - darwin
+    goarch:
+      - amd64
+      - arm64
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - id: {{.AppName}}
+    formats:
+      - tar.gz
+
+checksum:
+  name_template: "checksums.txt"
+
+gomod:
+  proxy: true
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^chore:"

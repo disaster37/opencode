@@ -1,0 +1,25 @@
+# Secrets — never commit
+secrets/
+
+# Machine-local files (plugin install + service credential)
+service.json
+package.json
+package-lock.json
+bun.lock
+node_modules/
+
+# Skill templates must commit their package manifests
+!skills/go-init/templates/service/web/package.json
+!skills/go-init/templates/service/web/package-lock.json
+
+# Backups / editor swap files
+*.bak
+*.bak.*
+*-backup
+*~
+.*.sw?
+*.swo
+*.swn
+
+# OpenCode local plan scratch (including this plan)
+.opencode/plans/

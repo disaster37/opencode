@@ -1,0 +1,7 @@
+web/node_modules
+web/.nuxt
+web/.output
+internal/web/static
+bin
+dist
+.git
