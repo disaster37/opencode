@@ -1,0 +1,32 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install Dagger
+        run: |
+          curl -fsSL https://dl.dagger.io/dagger/install.sh | BIN_DIR=/usr/local/bin sh
+      - name: Run release
+        # --src belongs to the module constructor, before the function name.
+        # Flag placement can vary slightly by Dagger CLI version; check
+        # `dagger call --help` if your installed CLI differs.
+        run: |
+          dagger call {{.AppName}} --src . release \
+            --version "${GITHUB_REF_NAME}" \
+            --registry-username env:REGISTRY_USERNAME \
+            --registry-password env:REGISTRY_PASSWORD
+        env:
+          REGISTRY_USERNAME: ${{ secrets.REGISTRY_USERNAME }}
+          REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}

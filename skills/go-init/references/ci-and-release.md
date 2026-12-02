@@ -31,6 +31,12 @@ The Go module cache and goreleaser cache are mounted as Dagger cache volumes so 
 - `gomod` — Go module updates.
 - `github-actions` — workflow action updates.
 
+A **service with a UI** uses `templates/service/.github/dependabot.yml`, which adds a third ecosystem:
+
+- `npm` at directory `/web` — Nuxt/UI dependency updates.
+
+The operator needs no extra file: the base `gomod` + `github-actions` config already covers it.
+
 ## GoReleaser (v2)
 
 `.goreleaser.yml` uses the **v2** schema. Reproducible-build settings:
@@ -43,6 +49,45 @@ The Go module cache and goreleaser cache are mounted as Dagger cache volumes so 
 - `gomod.proxy: true` — use the module proxy.
 
 Release runs **inside Dagger**, so GoReleaser does not need to be installed on the host or the runner.
+
+## Service UI release
+
+For a **service with a UI**, the release path grows a Node stage:
+
+- `.goreleaser.yml` `before.hooks` build the UI first (`go mod tidy` → `npm install`/`ci` → `npm run build`), because
+  the binary embeds `internal/web/static`.
+- `Dockerfile` is multi-stage: a Node stage runs the Nuxt build and copies `.output/public` into `internal/web/static`,
+  then a Go stage compiles with the assets baked in, then a distroless runtime.
+- `ci.yml` still calls `dagger call <app> ci`; the service module adds `frontend-test` to the aggregate.
+- `release.yml` calls `dagger call <app> release --github-token=env:GITHUB_TOKEN`; the release container carries Node,
+  Go, git, and ca-certificates, and GoReleaser's own `before` hooks build the UI.
+- Add the `npm` ecosystem (directory `/web`) to Dependabot via `templates/service/.github/dependabot.yml`.
+
+## Operator release
+
+Operators have **no Makefile**; CI and release route entirely through Dagger:
+
+```yaml
+# ci.yml
+- run: dagger call <app> --src . ci --version 0.0.0
+```
+
+```yaml
+# release.yml (on tags v*)
+- run: |
+    dagger call <app> --src . release \
+      --version "${GITHUB_REF_NAME}" \
+      --registry-username env:REGISTRY_USERNAME \
+      --registry-password env:REGISTRY_PASSWORD
+```
+
+- `--src .` is a **constructor** argument, so it comes **before** the function name. Flag placement can vary slightly
+  by Dagger CLI version; verify with `dagger call --help`.
+- `ci` runs generate/format/lint/vuln plus the **envtest** suite (with the pinned Kubernetes version) and a build; it
+  does not publish.
+- `release` publishes the operator image, the OLM **bundle** and the **catalog** images; it needs `fetch-depth: 0` and
+  the registry secrets `REGISTRY_USERNAME`/`REGISTRY_PASSWORD`.
+- The default `ci` does **not** run OLM e2e (it needs a real cluster); add a dedicated job if required.
 
 ## CODEOWNERS & PR template
 

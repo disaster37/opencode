@@ -1,0 +1,9 @@
+apiVersion: {{.Group}}.{{.Domain}}/{{.APIVersion}}
+kind: {{.Kind}}
+metadata:
+  name: {{.KindLower}}-sample
+  namespace: default
+spec:
+  size: 1
+  image: nginx:alpine
+  message: hello from {{.AppName}}

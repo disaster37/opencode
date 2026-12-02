@@ -1,0 +1,15 @@
+# Binaries
+/bin/
+
+# Coverage
+cover.out
+cover.out.tmp
+
+# Local scratch
+/tmp/
+/dist/
+*.test
+
+# Local config
+.env
+kubeconfig

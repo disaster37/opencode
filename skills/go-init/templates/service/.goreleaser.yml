@@ -1,0 +1,50 @@
+version: 2
+
+project_name: {{.AppName}}
+
+before:
+  hooks:
+    # The UI must be generated and copied into internal/web/static before Go
+    # builds run, because the binary embeds it (//go:embed all:static). The
+    # hooks run in order: go mod tidy, npm install (ci if a lockfile exists),
+    # then npm run build.
+    - go mod tidy
+    - sh -c 'if [ -f web/package-lock.json ]; then npm --prefix web ci; else npm --prefix web install; fi'
+    - npm --prefix web run build
+
+builds:
+  - id: {{.AppName}}
+    main: ./cmd/{{.AppName}}
+    binary: {{.AppName}}
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X main.version={{.Version}}
+    goos:
+      - linux
+      - darwin
+    goarch:
+      - amd64
+      - arm64
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - id: {{.AppName}}
+    formats:
+      - tar.gz
+
+checksum:
+  name_template: "checksums.txt"
+
+gomod:
+  proxy: true
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^chore:"

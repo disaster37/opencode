@@ -46,6 +46,9 @@ func TestGreetingServiceGreet(t *testing.T) {
 			if got.Message != tt.want {
 				t.Errorf("Greet().Message = %q, want %q", got.Message, tt.want)
 			}
+			if got.CreatedAt.IsZero() {
+				t.Error("Greet().CreatedAt is zero, want a timestamp")
+			}
 			stored, err := repo.List(context.Background())
 			if err != nil {
 				t.Fatalf("List() error = %v", err)
@@ -54,5 +57,27 @@ func TestGreetingServiceGreet(t *testing.T) {
 				t.Errorf("stored greetings = %d, want 1", len(stored))
 			}
 		})
+	}
+}
+
+func TestGreetingServiceList(t *testing.T) {
+	t.Parallel()
+
+	repo := repository.NewMemoryGreetingRepository()
+	svc := service.NewGreetingService(repo, "Hello")
+
+	if _, err := svc.Greet(context.Background(), "Ada"); err != nil {
+		t.Fatalf("Greet() unexpected error: %v", err)
+	}
+
+	got, err := svc.List(context.Background())
+	if err != nil {
+		t.Fatalf("List() unexpected error: %v", err)
+	}
+	if len(got) != 1 {
+		t.Fatalf("List() returned %d greetings, want 1", len(got))
+	}
+	if got[0].Message != "Hello, Ada!" {
+		t.Errorf("List()[0].Message = %q, want %q", got[0].Message, "Hello, Ada!")
 	}
 }

@@ -5,6 +5,7 @@ package domain
 import (
 	"context"
 	"errors"
+	"time"
 )
 
 // ErrEmptyName is returned when a greeting is requested without a name.
@@ -12,7 +13,8 @@ var ErrEmptyName = errors.New("empty name")
 
 // Greeting is a core business entity.
 type Greeting struct {
-	Message string
+	Message   string
+	CreatedAt time.Time
 }
 
 // GreetingRepository is the storage contract the domain needs. The domain owns

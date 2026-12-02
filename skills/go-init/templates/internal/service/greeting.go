@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"{{.ModulePath}}/internal/domain"
 )
@@ -28,9 +29,21 @@ func (s *GreetingService) Greet(ctx context.Context, name string) (domain.Greeti
 		return domain.Greeting{}, domain.ErrEmptyName
 	}
 
-	greeting := domain.Greeting{Message: fmt.Sprintf("%s, %s!", s.prefix, name)}
+	greeting := domain.Greeting{
+		Message:   fmt.Sprintf("%s, %s!", s.prefix, name),
+		CreatedAt: time.Now().UTC(),
+	}
 	if err := s.repo.Save(ctx, greeting); err != nil {
 		return domain.Greeting{}, fmt.Errorf("save greeting: %w", err)
 	}
 	return greeting, nil
+}
+
+// List returns every stored greeting.
+func (s *GreetingService) List(ctx context.Context) ([]domain.Greeting, error) {
+	greetings, err := s.repo.List(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list greetings: %w", err)
+	}
+	return greetings, nil
 }

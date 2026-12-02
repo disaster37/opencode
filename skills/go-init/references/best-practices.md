@@ -15,7 +15,10 @@ rationale, testing structure, and the optional directories.
 | `internal/service/` | Use cases / business rules; orchestrates domain entities and repositories. |
 | `internal/domain/` | Entities, sentinel errors, and the interfaces the domain needs. |
 | `internal/repository/` | Implement the storage interfaces the domain owns; map storage rows to domain entities. |
-| `internal/config/` | Load all process configuration in one place. |
+| `internal/config/` | Load all process configuration in one place (service: `APP_ADDR`, default `:8080`). |
+| `internal/web/` | Service only: embed the built SPA (`//go:embed all:static`), SPA fallback, cache headers. |
+| `web/` | Service only: the Nuxt 4 + Nuxt UI source that generates `internal/web/static`. |
+| `api/` + `internal/controller/` | Operator only: CRD types and the controller-runtime reconciler. |
 
 - **Dependency rule:** `handler → service → domain ← repository`. The domain owns the interfaces
   (`GreetingRepository`) and imports no framework or application package.
@@ -23,7 +26,8 @@ rationale, testing structure, and the optional directories.
 - `internal/` is not importable outside the module, which keeps the public surface intentional.
 - Name packages for what they provide (`internal/server`, `internal/config`), not for what they are (`internal/utils`).
 - `pkg/` is for code genuinely imported by other modules. When unsure, keep it in `internal/`.
-- `api/`, `migrations/`, `scripts/`, and `tests/integration/` are added **when needed**, not by default.
+- `api/`, `migrations/`, `scripts/`, and `tests/integration/` are added **when needed**, not by default (in operator
+  mode, `api/` and `config/` are part of the generated operator-sdk layout, not optional).
 - A library exposes a stable root package and keeps `internal/` as an implementation detail.
 
 ## Error handling
@@ -60,8 +64,35 @@ rationale, testing structure, and the optional directories.
 | --- | --- | --- |
 | Logging | `github.com/sirupsen/logrus` | Structured, leveled logging. |
 | Config | `github.com/spf13/viper` | Files + env + flags, layered. |
-| HTTP server | `github.com/cloudwego/hertz` | High-performance HTTP framework. |
+| HTTP server | `net/http` (stdlib) | The scaffold uses the standard library. Reach for a framework such as `github.com/cloudwego/hertz` only when a high-throughput service genuinely needs it. |
 | CLI | `github.com/urfave/cli/v2` | Command/flag parsing with a clean API. |
 | Testing assertions | `github.com/stretchr/testify` | Where it adds value. |
 
 Prefer these over hand-rolled equivalents, and prefer the standard library over all of them when it is sufficient.
+
+## Service UI (Nuxt 4 + Nuxt UI v4)
+
+When the service ships a UI, follow `references/webapp.md` and the rules below:
+
+- `UApp` must wrap the app root (`app/app.vue`); toasts, tooltips, and overlays depend on it.
+- `UModal` is **controlled**: `v-model:open="show"`, not `v-model="show"`.
+- `UTable` takes `:data` and `:columns`; the column type is `TableColumn<T>` from `@nuxt/ui`.
+- Keep `ui.fonts: false` (avoids a root-level `_fonts/` dir) and `app.buildAssetsDir: '/assets/'` in `nuxt.config.ts`.
+- Icons come from `@iconify-json/lucide` (`i-lucide-*`); include the collection as a dev dependency.
+- `//go:embed all:static`, not `static/*` — Vite emits `_`-prefixed chunks.
+
+## Operator rules
+
+- Use the operator-sdk-extra **`v3` multiphase** reconciler; do not hand-roll a reconcile loop. Each step builds the
+  expected object and reads the current one.
+- The status embeds the default multiphase status (`multiphase.DefaultMultiPhaseObjectStatus`, `json:",inline"`); do
+  not redeclare the fields.
+- Every step applies with a stable Server-Side Apply `FieldManager` (`common.FieldManager`). Changing it orphans every
+  field applied under the old name — treat it as part of the API contract.
+- Do **not** hand-roll finalizer logic; declare `shared.FinalizerName` and let the multiphase reconciler drive it.
+- `InjectTypeMeta` is mandatory on builder-constructed objects: SSA rejects patches without `apiVersion`/`kind`.
+- envtest has **no kubelet** and no operand controllers, so the `Ready` condition never becomes `True`. Wait for the
+  reason to leave `Initialize`, not for `Ready=True`.
+- The CRD plural marker (`+kubebuilder:resource:path={{.KindLower}}s`) must match RBAC markers and the sample, or
+  controller-gen pluralizes the kind incorrectly.
+- Regenerate manifests/deepcopy and the OLM bundle through Dagger, never by hand.

@@ -3,11 +3,16 @@ package config
 
 import "os"
 
-const defaultGreetingPrefix = "Hello"
+const (
+	defaultGreetingPrefix = "Hello"
+	defaultAddr           = "{{.ServicePort}}"
+)
 
 // Config is the application configuration.
 type Config struct {
 	GreetingPrefix string
+	// Addr is the TCP address the HTTP server listens on (host:port).
+	Addr string
 }
 
 // Load reads configuration from the environment, applying defaults.
@@ -16,5 +21,9 @@ func Load() Config {
 	if prefix == "" {
 		prefix = defaultGreetingPrefix
 	}
-	return Config{GreetingPrefix: prefix}
+	addr := os.Getenv("APP_ADDR")
+	if addr == "" {
+		addr = defaultAddr
+	}
+	return Config{GreetingPrefix: prefix, Addr: addr}
 }

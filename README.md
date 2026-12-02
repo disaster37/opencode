@@ -9,7 +9,7 @@ picks up the agents, commands, skill, MCP servers, and providers defined here.
 | --- | --- |
 | Agents | `orchestrator`, `architect`, `coder`, `code-reviewer`, `security` |
 | Commands | `/full-cycle`, `/go-init` |
-| Skill | go-init — scaffold a Go repo (binary or library) with a clean-architecture layout and Dagger pipeline |
+| Skill | go-init — scaffold a Go repo (cli, library, service, operator) with a clean-architecture layout and Dagger pipeline |
 | MCP servers | `context7` (remote), `playwright` (local), `headroom` (local) |
 | Providers | `byteplus`, `headroom` (plus the built-in `llmgateway`) |
 
@@ -82,12 +82,16 @@ printf '%s' '<your-byteplus-key>' > ~/.config/opencode/secrets/byteplus.key
 
 ### Skill
 
-The `go-init` skill scaffolds a Go project with a Dagger pipeline, CI, and release automation, laid out as a working
-clean-architecture slice. In binary mode it generates a thin `cmd/` entrypoint wiring
-`internal/{domain,repository,service,handler,config}`; in library mode it exposes a stable root package
-(`import "<module>"`) with the implementation kept under `internal/`. Optional directories (`pkg/`, `api/`, `config/`,
-`migrations/`, `scripts/`, `tests/`) are documented and added only when needed. Invoke it via `/go-init` or by asking
-OpenCode to load the `go-init` skill.
+The `go-init` skill scaffolds a Go project with a Dagger pipeline, CI, and release automation, in one of four
+archetypes. **cli** generates a thin `cmd/` entrypoint wiring `internal/{domain,repository,service,handler,config}`.
+**library** exposes a stable root package (`import "<module>"`) with the implementation kept under `internal/`.
+**service** ships an HTTP API (`net/http`) with the same clean-architecture slice and an optional **Nuxt 4 + Nuxt UI
+v4** SPA embedded into the binary (`web/` → `internal/web/static` → `//go:embed all:static`). **operator** scaffolds a
+Kubernetes operator on the operator-sdk v4 layout with an `operator-sdk-extra/v3` multiphase reconciler, where Dagger
+replaces the Makefile. Optional directories (`pkg/`, `api/`, `config/`, `migrations/`, `scripts/`, `tests/`) are
+documented and added only when needed. See the skill's `references/` (`project-layout.md`, `dagger-pipeline.md`,
+`webapp.md`, `operator.md`, `ci-and-release.md`, `best-practices.md`) for the details. Invoke it via `/go-init` or by
+asking OpenCode to load the `go-init` skill.
 
 ## Updating
 

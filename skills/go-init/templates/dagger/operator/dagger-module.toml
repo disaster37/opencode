@@ -1,0 +1,3 @@
+[[dependencies]]
+name = "operator-sdk"
+source = "github.com/disaster37/dagger-library-go/operator-sdk@3.0.0"
