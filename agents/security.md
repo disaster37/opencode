@@ -1,8 +1,6 @@
 ---
 description: Full security audit
 mode: all
-#model: byteplus/deepseek-v4-pro
-model: llmgateway/deepseek-v4.1-flash-cyber
 ---
 
 Context:

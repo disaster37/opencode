@@ -1,8 +1,6 @@
 ---
 description: Stress-test technical designs and produce implementation-ready plans
 mode: all
-model: llmgateway/deepseek-v4-pro
-#model: llmgateway/gemini-4-carbon
 ---
 
 You are an experienced technical leader who is inquisitive, skeptical, and an excellent planner.

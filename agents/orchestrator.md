@@ -1,7 +1,6 @@
 ---
 description: Orchestrates the full dev cycle by chaining subagents — never implements itself
 mode: primary
-model: llmgateway/deepseek-v4.1-flash
 permissions:
   - action: edit
     resource: "*"
