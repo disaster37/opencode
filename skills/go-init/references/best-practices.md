@@ -70,6 +70,27 @@ rationale, testing structure, and the optional directories.
 
 Prefer these over hand-rolled equivalents, and prefer the standard library over all of them when it is sufficient.
 
+## Dagger module selection
+
+When adding any Dagger functionality, choose in this order and **record the decision in a comment**:
+
+1. **Prefer `github.com/disaster37/dagger-library-go` (v3) modules first** (`golang`, `operator-sdk`, `image`,
+   `git-module`, `codecov`, `helm`).
+2. **Then search `https://daggerverse.dev/search`** for the best existing module.
+3. **Only then implement a local function**, documenting why no existing module fit.
+
+The scaffold's Dagger modules are **thin composition layers** over these libraries, not reimplementations. Module map:
+
+| Module | Source | Used for | Why |
+| --- | --- | --- | --- |
+| golang | `github.com/disaster37/dagger-library-go/golang@3.0.0` | Go toolchain, lint, test, vulncheck, build | First-party library; toolchain from `go.mod`, caching, private modules. |
+| nodejs | `github.com/Dudesons/daggerverse/nodejs@v0.8.0` | Nuxt install/lint/test/`build:nuxt` | Best daggerverse Node module; identical API to `Dudesons/node` but a non-colliding object name. |
+| operator-sdk | `github.com/disaster37/dagger-library-go/operator-sdk@3.0.0` | operator CLI, envtest, OLM release | First-party library; pins the operator toolchain. |
+| (local) GoReleaser wrapper | `goreleaser/goreleaser` image | tag-driven release | **Gap:** `github.com/goreleaser/goreleaser@v2.10.2` has no secret/token input on `run`, so a thin wrapper injects `GITHUB_TOKEN` as a Dagger secret. |
+
+Two local functions are deliberate glue the libraries do not provide: the `-race` test wrapper (the golang library's
+`Test` does not pass `-race`) and the token-aware GoReleaser wrapper above. Everything else delegates.
+
 ## Service UI (Nuxt 4 + Nuxt UI v4)
 
 When the service ships a UI, follow `references/webapp.md` and the rules below:

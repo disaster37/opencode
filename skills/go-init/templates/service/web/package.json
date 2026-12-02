@@ -6,6 +6,7 @@
     "dev": "nuxt dev",
     "generate": "nuxt generate",
     "build": "nuxt generate && node scripts/copy-to-static.mjs",
+    "build:nuxt": "nuxt generate",
     "preview": "nuxt preview",
     "typecheck": "nuxt typecheck",
     "lint": "eslint .",

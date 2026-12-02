@@ -21,17 +21,20 @@ and the SPA.
 │   ├── app/pages/index.vue
 │   ├── app/components/GreetingForm.vue
 │   └── scripts/copy-to-static.mjs
-├── .goreleaser.yml           before.hooks: go mod tidy → npm install/ci → npm run build
+├── .goreleaser.yml           before.hooks: go mod tidy only (Dagger injects the UI first)
 ├── Dockerfile                node UI stage → golang stage → distroless
 └── .dockerignore             excludes web/node_modules, web/.nuxt, web/.output, internal/web/static
 ```
 
-Build order matters:
+Build order matters. Two paths produce `internal/web/static`:
 
 ```
-web/  --nuxt generate-->  web/.output/public
-      --copy-to-static--> internal/web/static
-      --go:embed all:static--> binary
+# local / Docker:
+web/  --npm run build / copy-to-static.mjs-->  internal/web/static
+# Dagger service module:
+web/  --nodejs: npm run build:nuxt (nuxt generate)-->  web/.output/public
+      --sourceWithUI()-->  internal/web/static
+      --go:embed all:static-->  binary
 ```
 
 `cmd/<app>/main.go` never imports `internal/web` at the handler layer: `handler.HTTP.Handler(ui http.Handler)` takes
@@ -107,26 +110,30 @@ npm --prefix web run build   # nuxt generate + scripts/copy-to-static.mjs
 ## Pitfalls
 
 - **`//go:embed all:static`, not `static/*`** — see above; Vite emits `_`-prefixed chunks.
-- **Build order** — `internal/web/static` must hold a real build before `go build` embeds it. The `.goreleaser.yml`
-  `before.hooks` and the Dockerfile run the UI build first for this reason.
+- **Build order** — `internal/web/static` must hold a real build before `go build` embeds it. Dagger's `Build` uses
+  `sourceWithUI()`, and the Dockerfile runs the UI build first, for this reason.
 - **Copy script must `mkdir`** — the Docker UI stage has no pre-existing `internal/web`; `copy-to-static.mjs`
   creates the parent directory before copying.
+- **Two UI build paths** — the Dagger service module uses the `Dudesons/nodejs` module to run `build:nuxt`
+  (`nuxt generate`) and inject `.output/public`, while `npm run build` (with `copy-to-static.mjs`) remains the
+  local/Docker path.
 - **API 404 must be JSON** — register `/api/` explicitly, or unknown API paths return the SPA's HTML.
 - **Missing UI returns 503**, not a broken blank page — the placeholder marker gates this.
-- **Node 22** — the Dockerfile and Dagger module pin `node:22`.
-- **Lockfile fallback** — the Dockerfile and Dagger install use `npm ci` when `web/package-lock.json` exists and
-  fall back to `npm install` otherwise. Commit the lockfile for reproducible installs.
+- **Node 22** — the Dockerfile and the Dagger `nodejs` module (`WithVersion("22")`) pin `node:22`.
+- **Lockfile fallback** — the `Dockerfile` installs with `npm ci` when `web/package-lock.json` exists and falls back to
+  `npm install` otherwise. The Dagger `nodejs` module has no such detection: its `Install()` always runs `npm install`.
+  Commit the lockfile for reproducible installs either way.
 
 ## Dagger commands
 
 ```bash
-dagger call <app> lint           # golangci-lint + npm run lint
-dagger call <app> frontend-test  # npm run typecheck + npm run test
+dagger call <app> lint           # golangci-lint + ESLint
+dagger call <app> frontend-test  # nuxt typecheck + Vitest
 dagger call <app> test           # go test -race -cover ./...
-dagger call <app> build          # build the UI, then go build ./...
+dagger call <app> build          # build the UI (build:nuxt), inject, then go build ./...
 dagger call <app> vuln           # govulncheck
 dagger call <app> ci             # lint → frontend-test → test → build → vuln
-dagger call <app> release        # build the UI + run GoReleaser (tag-driven)
+dagger call <app> release        # inject the UI + run GoReleaser (tag-driven)
 ```
 
 The Dagger `Build` runs against `sourceWithUI()` — the source with `internal/web/static` populated from the UI

@@ -52,16 +52,21 @@ Release runs **inside Dagger**, so GoReleaser does not need to be installed on t
 
 ## Service UI release
 
-For a **service with a UI**, the release path grows a Node stage:
+For a **service with a UI**, the release path builds the UI inside Dagger:
 
-- `.goreleaser.yml` `before.hooks` build the UI first (`go mod tidy` → `npm install`/`ci` → `npm run build`), because
-  the binary embeds `internal/web/static`.
+- `Dagger Release` calls `sourceWithUI()` first: the `Dudesons/nodejs` module runs `build:nuxt` (`nuxt generate`), and
+  its `.output/public` is injected into `internal/web/static`. GoReleaser then runs in a **Go-only** container.
+- `.goreleaser.yml` `before.hooks` therefore keep only `go mod tidy`; the npm hooks are gone because the UI is already
+  injected. A local `goreleaser` run **without** Dagger must run `npm --prefix web run build` first.
 - `Dockerfile` is multi-stage: a Node stage runs the Nuxt build and copies `.output/public` into `internal/web/static`,
-  then a Go stage compiles with the assets baked in, then a distroless runtime.
+  then a Go stage compiles with the assets baked in, then a distroless runtime (the non-Dagger path).
 - `ci.yml` still calls `dagger call <app> ci`; the service module adds `frontend-test` to the aggregate.
-- `release.yml` calls `dagger call <app> release --github-token=env:GITHUB_TOKEN`; the release container carries Node,
-  Go, git, and ca-certificates, and GoReleaser's own `before` hooks build the UI.
+- `release.yml` calls `dagger call <app> release --github-token=env:GITHUB_TOKEN`.
 - Add the `npm` ecosystem (directory `/web`) to Dependabot via `templates/service/.github/dependabot.yml`.
+
+**GoReleaser token gap:** the daggerverse module `github.com/goreleaser/goreleaser@v2.10.2` cannot accept
+`GITHUB_TOKEN` (its `run(context, args)` has no secret input), so `Release` is a thin local wrapper that mounts the
+token as a Dagger secret.
 
 ## Operator release
 

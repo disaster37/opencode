@@ -157,7 +157,7 @@ adapter, and an optional Nuxt UI under `web/`. See `references/webapp.md` for th
 │       ├── web.go                  //go:embed all:static + SPA file server
 │       └── static/index.html        placeholder until the UI is built
 ├── web/                            Nuxt 4 + Nuxt UI source (only when {{.HasUI}})
-├── .goreleaser.yml                 service variant (before hooks build the UI first)
+├── .goreleaser.yml                 service variant (Go-only hooks; Dagger injects the UI first)
 ├── Dockerfile                      multi-stage: Node UI → Go build → distroless
 ├── .dockerignore
 └── README.md, CONTRIBUTING.md, AGENTS.md   (service variants)
@@ -249,6 +249,35 @@ CLI, then overwrite the generated `main.go` with the archetype-specific template
 bindings *as templates* — they are produced by `dagger module init` / `dagger generate`. You **do** commit the generated
 bindings in the scaffolded repo (see the commit note below).
 
+### Dagger module selection policy
+
+Before writing any container logic, choose a module in this order and **record the decision in a comment** next to the
+code:
+
+1. **Prefer `github.com/disaster37/dagger-library-go` (v3) modules first.** Relevant modules: `golang` (build, test,
+   lint, vulncheck, format, ci), `operator-sdk` (pinned operator-sdk/controller-gen/kustomize/opm, envtest, OLM
+   release), `image` (oci builds), `git-module` (git helpers), `codecov` (coverage upload), `helm` (chart packaging).
+2. **Then search `https://daggerverse.dev/search`** for the best existing module before writing anything.
+3. **Only then implement a local module/function**, and document in a comment why no existing module fit.
+
+The base and service local modules are therefore **thin composition layers** over these libraries, not
+reimplementations: they wire the library objects together and add only the glue (e.g. the `-race` test wrapper and the
+token-aware GoReleaser wrapper).
+
+The chosen module clients for this skill:
+
+| Module | Source | Used for |
+| --- | --- | --- |
+| golang | `github.com/disaster37/dagger-library-go/golang@3.0.0` | Go toolchain, lint, test, vulncheck, build |
+| nodejs | `github.com/Dudesons/daggerverse/nodejs@v0.8.0` | Nuxt install/lint/test/`build:nuxt` (service with UI) |
+| operator-sdk | `github.com/disaster37/dagger-library-go/operator-sdk@3.0.0` | operator CLI, envtest, OLM release |
+
+> **Note:** the daggerverse module `github.com/Dudesons/daggerverse/node@v0.7.0` was the first choice, but it cannot be
+> used as a Go module client in Dagger CLI v1.0.0-beta.30: its root object is named `Node`, which collides with the
+> core `Node` type, so `dagger module client add` emits only `dagger.gen.go` with **no callable bindings**. The same
+> author's `nodejs@v0.8.0` exposes the identical API (`withSource`, `withNpm`, `install`, `lint`, `test`, `run`,
+> `directory`, `do`) under the non-colliding object name `Nodejs`, so it is used instead.
+
 Documented flow (verified against Dagger CLI v1.0.0-beta.30, workspace + `dagger.toml`):
 
 ```bash
@@ -257,6 +286,15 @@ dagger module install dagger.io/sdk/go
 
 # create the module (generates .dagger/modules/<app>/ + go.mod + bindings)
 dagger module init go --name {{.AppName}} -y
+
+# add the module clients (run from .dagger/modules/<app>/ so they bind to the
+# module's scope, not the workspace root):
+dagger module client add github.com/disaster37/dagger-library-go/golang@3.0.0 --sdk=go -y
+# service with UI only:
+dagger module client add github.com/Dudesons/daggerverse/nodejs@v0.8.0 --sdk=go -y
+# in dagger.toml, under [sdks.go.scopes.".dagger/modules/<app>".settings]:
+#   globalClient = true
+dagger generate -y
 
 # create the module directory, then overwrite the generated source with the
 # archetype template and regenerated bindings:
@@ -274,9 +312,11 @@ exposes the core API through `dagger.io/dagger/core` — so the archetype templa
 Choose the module source by archetype (copy it over `.dagger/modules/{{.AppName}}/main.go`):
 
 - **CLI / library / service without UI** — `templates/dagger/main.go` (functions `lint`, `test`, `build`, `vuln`, `ci`, `release`).
-- **Service with UI** — `templates/dagger/service/main.go`. Adds `frontend-test`; `build` and `release`
-  first generate the UI and copy it into `internal/web/static`, then run Go. Functions: `lint`, `frontend-test`,
-  `test`, `build`, `vuln`, `ci`, `release`.
+  A thin composition over the `golang` client: `Lint`/`Vuln` delegate to `Golang.Lint`/`Golang.Vulncheck`; `Test`/`Build`
+  run on `Golang.Container()`; `Release` is a thin token-aware GoReleaser wrapper (see the gap below).
+- **Service with UI** — `templates/dagger/service/main.go`, composing the `golang` and `nodejs` clients. Adds
+  `frontend-test`; `build` and `release` first generate the UI (`.output/public`) and inject it into
+  `internal/web/static`, then run Go. Functions: `lint`, `frontend-test`, `test`, `build`, `vuln`, `ci`, `release`.
 - **Operator** — `templates/dagger/operator/main.go`. The pinned operator-sdk module is added as a **module client**
   (there is no `dagger-module.toml` overlay to merge — `dagger generate` owns `[[dependencies]]`):
 
@@ -293,6 +333,25 @@ Choose the module source by archetype (copy it over `.dagger/modules/{{.AppName}
   `m.operator().SDK().GetCLI()` (note the capital `CLI`). The constructor takes `src *core.Directory`, so every
   invocation is `dagger call {{.AppName}} --src . <fn>`. It exposes the pinned CLI via `get-cli`, envtest via `test`,
   and publishing via `release` — there is no Makefile.
+
+**GoReleaser token gap:** the daggerverse module `github.com/goreleaser/goreleaser@v2.10.2` exists, but its
+`run(context, args)` takes no secret/token input, so it cannot inject `GITHUB_TOKEN` securely. The base/service
+templates therefore keep a thin wrapper that runs `goreleaser release` in the official image with
+`GITHUB_TOKEN` mounted as a Dagger secret — this is the documented reason no upstream module fit.
+
+The generated client package for the `golang` client is `dagger/<app>/internal/dagger/clients/golang` (package
+`golang`), exposing `dag.Golang(src *core.Directory, opts ...golangclient.GolangOpts)`, `Lint(ctx) (string, error)`,
+`Vulncheck(ctx) (string, error)`, `Build(opts …) *core.Directory`, `Ci(opts …) *core.Directory`,
+`Container() *core.Container`, `Test(opts …) *core.File`, and `WithSource(src) *Golang`. For the `nodejs` client the
+package is `dagger/<app>/internal/dagger/clients/nodejs` (package `nodejs`), exposing `dag.Nodejs()`, then
+`WithVersion(version string, opts ...NodejsWithVersionOpts)`, `WithSource(src *core.Directory,
+NodejsWithSourceOpts{Persisted: true})`, `WithNpm()`, `Install()`, `Lint()`, `Test()`, `Run(command []string,
+captureOutput bool)`, `Directory(NodejsDirectoryOpts{Path: …})`, and `Do(ctx) (string, error)`.
+
+**Call order is fixed: `WithVersion` → `WithSource` → `WithNpm` → `Install`.** `dag.Nodejs()` returns an
+unconfigured object; `WithVersion` sets the base container (`node:<version>-alpine`, the module default `image` is
+`node`) and every later call dereferences that container, so `WithVersion` must come first. `WithNpm()` must precede
+`Install()`: `Install()` runs `<PkgMgr> install` and `WithNpm()` is what sets `PkgMgr` to `npm`.
 
 The module lives at `.dagger/modules/<app>/` with its own `go.mod` (`module dagger/<app>`); the generated
 `dagger.gen.go` and `cmd/<app>-dispatch/` import `dagger/<app>` and `dagger/<app>/internal/dagger`, so the `--name`

@@ -4,6 +4,31 @@ Every step of the build — locally via `make` and in CI via GitHub Actions — 
 is exactly one implementation of lint/test/build/vuln/release, and it runs in containers, so results are reproducible
 across machines.
 
+## Dagger module selection policy
+
+Before writing container logic, choose a module in this order and **record the decision in a comment**:
+
+1. **Prefer `github.com/disaster37/dagger-library-go` (v3) modules first** (`golang`, `operator-sdk`, `image`,
+   `git-module`, `codecov`, `helm`).
+2. **Then search `https://daggerverse.dev/search`** for the best existing module.
+3. **Only then implement a local function**, documenting why no existing module fit.
+
+The local modules below are therefore **thin composition layers** over these libraries.
+
+### Module map
+
+| Module | Source | Used for | Why |
+| --- | --- | --- | --- |
+| golang | `github.com/disaster37/dagger-library-go/golang@3.0.0` | Go toolchain image, golangci-lint, govulncheck, gofumpt, private-module support, build | First-party library; resolves the toolchain from `go.mod` and provides caching + private modules. |
+| nodejs | `github.com/Dudesons/daggerverse/nodejs@v0.8.0` | Nuxt `install`/`lint`/`test`/`run build:nuxt`, `.output/public` export | Best daggerverse module for Node pipelines; exposes exactly the functions the UI build needs. |
+| operator-sdk | `github.com/disaster37/dagger-library-go/operator-sdk@3.0.0` | operator-sdk/controller-gen/kustomize/opm CLIs, envtest, OLM release | First-party library; pins the operator toolchain. |
+| (local) GoReleaser wrapper | `goreleaser/goreleaser` image | tag-driven release with `GITHUB_TOKEN` | **Gap:** `github.com/goreleaser/goreleaser@v2.10.2` exists but its `run(context, args)` has no secret/token input, so a thin local wrapper injects the token as a Dagger secret. |
+
+> **`node` vs `nodejs`:** `github.com/Dudesons/daggerverse/node@v0.7.0` was the first choice, but its root object is
+> named `Node`, which collides with the core `Node` type. `dagger module client add` silently emits only
+> `dagger.gen.go` with **no callable bindings**, so `dag.Node(...)`/`dag.WithSource(...)` do not exist. The same
+> author's `nodejs@v0.8.0` has the identical API under the object name `Nodejs` and generates full Go bindings.
+
 ## Documented flow / version
 
 This reference documents the **current Dagger CLI workspace flow** (`dagger.toml` + `dagger module init`), verified
@@ -56,19 +81,19 @@ func New(
 ```
 
 The core API is imported directly from `dagger.io/dagger/core` (`core.NewContainer()`, `core.NewCacheVolume()`,
-`core.NewSecret()`, …). There is **no `dag` global** unless the scope opts in with `globalClient = true` (see the
-operator module below). The SDK also generates `dagger.gen.go`, `cmd/<app>-dispatch/`, and
-`internal/dagger/entrypoint/` (a `.dang` entrypoint); these are generated artifacts and must be committed.
+`core.NewSecret()`, …). The `dag` global resolves for the library clients because the scope sets
+`globalClient = true`. The SDK also generates `dagger.gen.go`, `cmd/<app>-dispatch/`, `internal/dagger/entrypoint/`
+(a `.dang` entrypoint), and `internal/dagger/clients/<client>/`; these are generated artifacts and must be committed.
 
-Functions:
+Functions (CLI/library/service without UI):
 
 | Function | Purpose |
 | --- | --- |
-| `Lint` | `golangci-lint run` in a `golang:<ver>` container. |
-| `Test` | `go test -race -cover ./...`. |
-| `Build` | `CGO_ENABLED=0 go build -trimpath ./...`. |
-| `Vuln` | `govulncheck ./...`. |
-| `Release` | `goreleaser release` inside a container (tag-driven; needs a GitHub token). |
+| `Lint` | Delegates to `Golang.Lint` (golangci-lint). |
+| `Test` | `go test -race -cover ./...` on `Golang.Container()` (the library's `Test` does not enable `-race`). |
+| `Build` | `CGO_ENABLED=0 go build -trimpath ./...` on `Golang.Container()`. |
+| `Vuln` | Delegates to `Golang.Vulncheck`. |
+| `Release` | Thin token-aware GoReleaser wrapper (tag-driven; needs a GitHub token). |
 | `Ci` | Aggregate: **Lint → Test → Build → Vuln** (does **not** include `Release`). |
 
 `Release` is deliberately excluded from `Ci`: it is tag-driven and needs git history plus a GitHub token, so it only
@@ -76,22 +101,30 @@ runs from the release workflow.
 
 ## Container primitives
 
+The module does not hand-roll a Go image. It composes the `golang` client:
+
 ```go
-base := core.NewContainer().
-	From("golang:" + goVersion).
-	WithDirectory("/src", m.Source).
-	WithWorkdir("/src").
-	WithMountedCache("/go/pkg/mod", core.NewCacheVolume("gomod"))
+func (m *<DaggerModuleName>) golang() *golangclient.Golang {
+	return dag.Golang(m.Source)
+}
+
+// race wrapper — the library's Test does not pass -race
+m.golang().Container().
+	WithExec([]string{"go", "test", "-race", "-cover", "./..."}).
+	Stdout(ctx)
+
+// build
+m.golang().Container().
+	WithEnvVariable("CGO_ENABLED", "0").
+	WithExec([]string{"go", "build", "-trimpath", "./..."}).
+	Stdout(ctx)
 ```
 
-- `core.NewContainer().From("golang:<ver>")` — the toolchain image.
-- `.WithDirectory("/src", m.Source)` — mount the project source (lazy; nothing is uploaded until used).
-- `.WithWorkdir("/src")` — run commands from the source root.
-- `.WithExec([]string{"go", "test", "-race", "./..."})` — run a command; chain `.Sync(ctx)` to force execution.
-- `.WithMountedCache("/go/pkg/mod", core.NewCacheVolume("gomod"))` — persist the Go module cache across runs.
+`dag.Golang(src *core.Directory, opts ...golangclient.GolangOpts)` resolves the toolchain from `go.mod` and returns an
+object whose `Container()` already mounts the source, the module cache, the build cache, and any private-module
+configuration. `Lint(ctx)`/`Vulncheck(ctx)` return `(string, error)`; `Build(opts…)`/`Ci(opts…)` return a `*Directory`;
+`Test(opts…)` returns a `*File`; `WithSource(src)` re-binds the source (used by the service `Build`).
 
-`Lint` uses the official `golangci/golangci-lint` image; `Vuln` installs `govulncheck` via `go install`; `Release` uses
-the `goreleaser/goreleaser` image with the source and a cache volume for the Go module cache.
 
 ## Why one pipeline
 
@@ -100,33 +133,66 @@ second, drifting definition of "the build".
 
 ## Service / webapp module
 
-The service archetype overwrites the module with `templates/dagger/service/main.go`. It adds a Node side to the normal
-Go pipeline and always builds the UI **before** any Go build that embeds it:
+The service archetype overwrites the module with `templates/dagger/service/main.go`, composing the `golang` and
+`nodejs` clients. It always builds the UI **before** any Go build that embeds it:
+
+```go
+func (m *<DaggerModuleName>) ui() *nodejsclient.Nodejs {
+	return dag.Nodejs().
+		WithVersion("22").                                                        // sets the base container; must be first
+		WithSource(m.Source.Directory("web"), nodejsclient.NodejsWithSourceOpts{Persisted: true}).
+		WithNpm().
+		Install()
+}
+
+func (m *<DaggerModuleName>) uiBuild() *core.Directory {
+	return m.ui().
+		Run([]string{"build:nuxt"}, false).                                        // `npm run build:nuxt` = nuxt generate
+		Directory(nodejsclient.NodejsDirectoryOpts{Path: ".output/public"})
+}
+
+func (m *<DaggerModuleName>) sourceWithUI() *core.Directory {
+	return m.Source.WithDirectory("internal/web/static", m.uiBuild())
+}
+```
 
 | Function | Purpose |
 | --- | --- |
-| `Lint` | `golangci-lint run` on the source, then `npm run lint` (ESLint) on `web/`. |
-| `FrontendTest` | `npm run typecheck` then `npm run test` (Vitest) in the Node container. |
-| `Test` | `go test -race -cover ./...` against the raw source (the checked-in placeholder satisfies the embed). |
-| `Build` | Runs the UI build, grafts `internal/web/static` into the source via `sourceWithUI()`, then `go build ./...`. |
-| `Vuln` | `govulncheck ./...`. |
+| `Lint` | `Golang.Lint` then `ui().Lint().Do(ctx)` (ESLint). |
+| `FrontendTest` | `ui().Run(["typecheck"]).Test().Do(ctx)` (typecheck + Vitest). |
+| `Test` | `go test -race -cover ./...` on `Golang.Container()` against the raw source (the checked-in placeholder satisfies the embed). |
+| `Build` | `Golang.WithSource(sourceWithUI()).Container()` then `CGO_ENABLED=0 go build -trimpath ./...`. |
+| `Vuln` | `Golang.Vulncheck`. |
 | `Ci` | `lint → frontend-test → test → build → vuln` (fail-fast). |
-| `Release` | Node 22 + Go + GoReleaser; runs the tag-driven release inside Dagger. |
+| `Release` | `sourceWithUI()` then GoReleaser in the official image with `GITHUB_TOKEN` as a secret (Go-only container). |
 
-**UI build order:** `web/` → `nuxt generate` → `web/.output/public` → `scripts/copy-to-static.mjs` →
-`internal/web/static` → `//go:embed all:static`. `sourceWithUI()` mounts the copied assets back onto the source so the
-Go build embeds the real SPA; `Test` deliberately runs against the *raw* source so Go tests pass without Node (the
-placeholder `index.html` satisfies the embed directive).
+**UI build order:** `web/` → `nuxt generate` (`build:nuxt`) → `web/.output/public` → injected into
+`internal/web/static` by `sourceWithUI()` → `//go:embed all:static`. The local module injects the output directly (no
+`scripts/copy-to-static.mjs`); the `Dudesons/nodejs` module persists the source so the build output can be read back
+with `Directory({Path: ".output/public"})`. `Test` deliberately runs against the *raw* source so Go tests pass without
+Node (the placeholder `index.html` satisfies the embed directive).
 
-**npm cache:** `uiBase()` mounts `core.NewCacheVolume("npm")` at `/src/web/node_modules` and installs with `npm ci` when
-`web/package-lock.json` exists, falling back to `npm install` otherwise.
+**`WithVersion` first:** `dag.Nodejs()` returns an unconfigured object; `WithVersion` sets the base container
+(`node:<version>-alpine`) and `WithSource`/`WithNpm`/`Install` all dereference it. The generated call order is
+**`WithVersion("22")` → `WithSource(src, NodejsWithSourceOpts{Persisted: true})` → `WithNpm()` → `Install()`**;
+`WithNpm()` must precede `Install()` because `Install()` runs `<PkgMgr> install` and `WithNpm()` sets `PkgMgr` to
+`npm`.
+
+**npm cache:** `WithNpm()` mounts the npm cache volume (`/root/.npm`) and `Install()` then runs `npm install`. The
+nodejs module has no lockfile detection — it always runs `<PkgMgr> install` with `PkgMgr=npm`. The `npm ci` /
+`npm install` lockfile fallback lives only in the `Dockerfile` (the non-Dagger path).
 
 **Placeholder:** `internal/web/static/index.html` ships in the template so `go build ./...` and `go test` compile before
 the first UI build. The `Build` step replaces it inside the container only.
 
+**GoReleaser token gap:** the daggerverse module `github.com/goreleaser/goreleaser@v2.10.2` exists, but its
+`run(context, args)` takes no secret/token input, so it cannot inject `GITHUB_TOKEN` securely. `Release` is therefore a
+thin local wrapper that runs `goreleaser release` in the official image with `GITHUB_TOKEN` mounted as a Dagger secret.
+Because `sourceWithUI()` injects the UI first, this container is Go-only (no Node) and `.goreleaser.yml` has no npm
+before-hooks.
+
 **GoReleaser history caveat:** `Release` needs the full git history (tags) and a clean checkout, so it must run against
-a real clone with `.git/` present, on a tag. The goreleaser `before` hooks build the UI themselves in the release
-container, so that container carries Node, Go, git, and ca-certificates.
+a real clone with `.git/` present, on a tag.**
 
 ## Operator module
 
