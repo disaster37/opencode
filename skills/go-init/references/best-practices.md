@@ -5,13 +5,26 @@ hand-rolled code — the standard library first, then the curated libraries belo
 
 ## Layout
 
-- `cmd/<app>/main.go` is **thin**: parse flags, wire dependencies, call `run()`, translate the returned error into an
-  exit code. No business logic.
-- `internal/` holds the real packages. `internal/` is not importable outside the module, which keeps the public surface
-  intentional.
-- Keep packages small and named for what they provide (`internal/server`, `internal/config`), not for what they are
-  (`internal/utils`).
-- A library exposes a stable root package; avoid `internal/` for the parts callers need.
+The scaffold is a **clean-architecture** vertical slice. See `references/project-layout.md` for the full tree,
+rationale, testing structure, and the optional directories.
+
+| Package | Responsibility |
+| --- | --- |
+| `cmd/<app>/` | Composition only: load config, wire the graph, run. No business logic. |
+| `internal/handler/` | Inbound adapters: translate CLI/HTTP input into service calls and render output. |
+| `internal/service/` | Use cases / business rules; orchestrates domain entities and repositories. |
+| `internal/domain/` | Entities, sentinel errors, and the interfaces the domain needs. |
+| `internal/repository/` | Implement the storage interfaces the domain owns; map storage rows to domain entities. |
+| `internal/config/` | Load all process configuration in one place. |
+
+- **Dependency rule:** `handler → service → domain ← repository`. The domain owns the interfaces
+  (`GreetingRepository`) and imports no framework or application package.
+- `cmd/` is **wiring only**; put logic in `internal/`.
+- `internal/` is not importable outside the module, which keeps the public surface intentional.
+- Name packages for what they provide (`internal/server`, `internal/config`), not for what they are (`internal/utils`).
+- `pkg/` is for code genuinely imported by other modules. When unsure, keep it in `internal/`.
+- `api/`, `migrations/`, `scripts/`, and `tests/integration/` are added **when needed**, not by default.
+- A library exposes a stable root package and keeps `internal/` as an implementation detail.
 
 ## Error handling
 

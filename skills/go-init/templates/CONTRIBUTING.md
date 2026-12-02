@@ -1,5 +1,22 @@
 # Contributing
 
+## Layout
+
+Dependencies point inward:
+
+```
+handler ──▶ service ──▶ domain ◀── repository
+```
+
+- `cmd/<app>/` — composition only: load config and wire the graph. No business logic.
+- `internal/handler/` — inbound adapters; translate transport input into service calls and render output.
+- `internal/service/` — use cases / business rules; orchestrates domain entities and repositories.
+- `internal/domain/` — entities, sentinel errors, and the interfaces the domain needs (no framework imports).
+- `internal/repository/` — implement the domain's storage interfaces; map storage rows to domain entities.
+- `internal/config/` — load all process configuration in one place.
+
+Add `pkg/`, `api/`, `config/`, `migrations/`, `scripts/`, or `tests/` only when a real need appears.
+
 ## Commits
 
 Follow [Conventional Commits](https://www.conventionalcommits.org/): `feat:`, `fix:`, `docs:`, `refactor:`, `test:`,

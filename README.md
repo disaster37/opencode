@@ -9,7 +9,7 @@ picks up the agents, commands, skill, MCP servers, and providers defined here.
 | --- | --- |
 | Agents | `orchestrator`, `architect`, `coder`, `code-reviewer`, `security` |
 | Commands | `/full-cycle`, `/go-init` |
-| Skill | `go-init` — scaffold a Go repo where every step runs through Dagger |
+| Skill | go-init — scaffold a Go repo with a clean-architecture layout where every step runs through Dagger |
 | MCP servers | `context7` (remote), `playwright` (local), `headroom` (local) |
 | Providers | `byteplus`, `headroom` (plus the built-in `llmgateway`) |
 
@@ -82,8 +82,10 @@ printf '%s' '<your-byteplus-key>' > ~/.config/opencode/secrets/byteplus.key
 
 ### Skill
 
-The `go-init` skill scaffolds a Go project with a Dagger pipeline, CI, and release automation. Invoke it via
-`/go-init` or by asking OpenCode to load the `go-init` skill.
+The `go-init` skill scaffolds a Go project with a Dagger pipeline, CI, and release automation, laid out as a working
+clean-architecture slice: a thin `cmd/` entrypoint wiring `internal/{domain,repository,service,handler,config}` (with
+`pkg/`, `api/`, `config/`, `migrations/`, `scripts/`, and `tests/` documented as optional and added only when needed).
+Invoke it via `/go-init` or by asking OpenCode to load the `go-init` skill.
 
 ## Updating
 

@@ -15,4 +15,5 @@ make ci
 - Follow the layout and rules in `CONTRIBUTING.md`.
 - Prefer the established library over hand-rolled code.
 - Keep `cmd/` thin; put logic in `internal/`.
+- Dependencies point inward: handler/repository → service → domain.
 - Conventional Commits; semantic versioning.
