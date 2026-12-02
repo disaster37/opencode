@@ -9,7 +9,7 @@ picks up the agents, commands, skill, MCP servers, and providers defined here.
 | --- | --- |
 | Agents | `orchestrator`, `architect`, `coder`, `code-reviewer`, `security` |
 | Commands | `/full-cycle`, `/go-init` |
-| Skill | go-init — scaffold a Go repo with a clean-architecture layout where every step runs through Dagger |
+| Skill | go-init — scaffold a Go repo (binary or library) with a clean-architecture layout and Dagger pipeline |
 | MCP servers | `context7` (remote), `playwright` (local), `headroom` (local) |
 | Providers | `byteplus`, `headroom` (plus the built-in `llmgateway`) |
 
@@ -83,9 +83,11 @@ printf '%s' '<your-byteplus-key>' > ~/.config/opencode/secrets/byteplus.key
 ### Skill
 
 The `go-init` skill scaffolds a Go project with a Dagger pipeline, CI, and release automation, laid out as a working
-clean-architecture slice: a thin `cmd/` entrypoint wiring `internal/{domain,repository,service,handler,config}` (with
-`pkg/`, `api/`, `config/`, `migrations/`, `scripts/`, and `tests/` documented as optional and added only when needed).
-Invoke it via `/go-init` or by asking OpenCode to load the `go-init` skill.
+clean-architecture slice. In binary mode it generates a thin `cmd/` entrypoint wiring
+`internal/{domain,repository,service,handler,config}`; in library mode it exposes a stable root package
+(`import "<module>"`) with the implementation kept under `internal/`. Optional directories (`pkg/`, `api/`, `config/`,
+`migrations/`, `scripts/`, `tests/`) are documented and added only when needed. Invoke it via `/go-init` or by asking
+OpenCode to load the `go-init` skill.
 
 ## Updating
 

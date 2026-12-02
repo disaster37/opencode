@@ -15,13 +15,15 @@ func TestGreetingServiceGreet(t *testing.T) {
 
 	tests := []struct {
 		name    string
+		prefix  string
 		input   string
 		want    string
 		wantErr error
 	}{
-		{name: "greets a name", input: "Ada", want: "Hello, Ada!"},
-		{name: "trims surrounding whitespace", input: "  Ada  ", want: "Hello, Ada!"},
-		{name: "rejects an empty name", input: "   ", wantErr: domain.ErrEmptyName},
+		{name: "greets a name", prefix: "Hello", input: "Ada", want: "Hello, Ada!"},
+		{name: "trims surrounding whitespace", prefix: "Hello", input: "  Ada  ", want: "Hello, Ada!"},
+		{name: "uses the configured prefix", prefix: "Hi", input: "Ada", want: "Hi, Ada!"},
+		{name: "rejects an empty name", prefix: "Hello", input: "   ", wantErr: domain.ErrEmptyName},
 	}
 
 	for _, tt := range tests {
@@ -29,7 +31,7 @@ func TestGreetingServiceGreet(t *testing.T) {
 			t.Parallel()
 
 			repo := repository.NewMemoryGreetingRepository()
-			svc := service.NewGreetingService(repo, "Hello")
+			svc := service.NewGreetingService(repo, tt.prefix)
 
 			got, err := svc.Greet(context.Background(), tt.input)
 			if tt.wantErr != nil {
@@ -44,8 +46,12 @@ func TestGreetingServiceGreet(t *testing.T) {
 			if got.Message != tt.want {
 				t.Errorf("Greet().Message = %q, want %q", got.Message, tt.want)
 			}
-			if repo.Len() != 1 {
-				t.Errorf("stored greetings = %d, want 1", repo.Len())
+			stored, err := repo.List(context.Background())
+			if err != nil {
+				t.Fatalf("List() error = %v", err)
+			}
+			if len(stored) != 1 {
+				t.Errorf("stored greetings = %d, want 1", len(stored))
 			}
 		})
 	}

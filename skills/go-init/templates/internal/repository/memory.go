@@ -15,6 +15,8 @@ type MemoryGreetingRepository struct {
 	greetings []domain.Greeting
 }
 
+var _ domain.GreetingRepository = (*MemoryGreetingRepository)(nil)
+
 // NewMemoryGreetingRepository returns an empty in-memory repository.
 func NewMemoryGreetingRepository() *MemoryGreetingRepository {
 	return &MemoryGreetingRepository{}
@@ -32,9 +34,14 @@ func (r *MemoryGreetingRepository) Save(ctx context.Context, greeting domain.Gre
 	return nil
 }
 
-// Len reports how many greetings are stored. It is useful in tests.
-func (r *MemoryGreetingRepository) Len() int {
+// List implements domain.GreetingRepository. It returns a copy so callers
+// cannot mutate the repository's internal state.
+func (r *MemoryGreetingRepository) List(ctx context.Context) ([]domain.Greeting, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	return len(r.greetings)
+	return append([]domain.Greeting(nil), r.greetings...), nil
 }

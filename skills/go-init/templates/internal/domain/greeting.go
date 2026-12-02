@@ -19,4 +19,5 @@ type Greeting struct {
 // this interface; internal/repository implements it.
 type GreetingRepository interface {
 	Save(ctx context.Context, greeting Greeting) error
+	List(ctx context.Context) ([]Greeting, error)
 }

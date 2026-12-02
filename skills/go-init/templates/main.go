@@ -37,6 +37,7 @@ func main() {
 			},
 		},
 		Action: func(c *cli.Context) error {
+			// Debug keeps CLI output clean; raise the level to see startup logs.
 			logrus.WithField("version", version).Debug("{{.AppName}} starting")
 			return cliHandler.Run(c)
 		},

@@ -58,6 +58,22 @@ responsibility per layer:
 | `internal/repository/` | Implement the storage interfaces the domain owns; map storage rows to domain entities. |
 | `internal/config/` | Load all process configuration in one place. |
 
+## Library mode
+
+When `{{.IsBinary}}` = `false`, the scaffold generates a library instead of a binary:
+
+- **Omitted layers:** `cmd/`, `internal/handler/`, and `internal/config/` are not created. A library has no entrypoint,
+  no inbound transport, and no process environment to load configuration from.
+- **Library doc variants:** `templates/library/README.md`, `CONTRIBUTING.md`, and `AGENTS.md` replace the binary root
+  docs, so nothing references the omitted `cmd/` or `internal/{handler,config}` paths.
+- **Stable root package:** `package {{.PackageName}}` (from `templates/library/package.go`) is copied to
+  `{{.PackageName}}.go` at the module root and is the public API import path (`import "{{.ModulePath}}"`). Re-export
+  only what callers need.
+- **Implementation stays under `internal/`:** the domain, repository, and service layers remain, and dependencies still
+  point inward (`service` → `domain` ← `repository`).
+- **Release automation is binary-oriented:** the default `.goreleaser.yml` and `.github/workflows/release.yml` produce a
+  binary. Adapt or remove them for a library release process.
+
 ## Article guidance
 
 - **Dependencies point inward.** Outer layers depend on inner ones, never the reverse. The domain has no imports from

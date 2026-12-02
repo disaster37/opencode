@@ -16,23 +16,30 @@ func TestMemoryGreetingRepositorySave(t *testing.T) {
 	if err := repo.Save(context.Background(), domain.Greeting{Message: "hello"}); err != nil {
 		t.Fatalf("Save() error = %v", err)
 	}
-	if got := repo.Len(); got != 1 {
-		t.Fatalf("Len() = %d, want 1", got)
+
+	got, err := repo.List(context.Background())
+	if err != nil {
+		t.Fatalf("List() error = %v", err)
+	}
+	if len(got) != 1 {
+		t.Fatalf("List() returned %d greetings, want 1", len(got))
+	}
+	if got[0].Message != "hello" {
+		t.Errorf("List()[0].Message = %q, want %q", got[0].Message, "hello")
 	}
 }
 
-func TestMemoryGreetingRepositorySaveCanceled(t *testing.T) {
+func TestMemoryGreetingRepositoryContextCanceled(t *testing.T) {
 	t.Parallel()
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
 	repo := repository.NewMemoryGreetingRepository()
-	err := repo.Save(ctx, domain.Greeting{Message: "hello"})
-	if !errors.Is(err, context.Canceled) {
+	if err := repo.Save(ctx, domain.Greeting{Message: "hello"}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("Save() error = %v, want %v", err, context.Canceled)
 	}
-	if got := repo.Len(); got != 0 {
-		t.Fatalf("Len() = %d, want 0", got)
+	if _, err := repo.List(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("List() error = %v, want %v", err, context.Canceled)
 	}
 }
