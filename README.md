@@ -26,7 +26,7 @@ curl -fsSL https://opencode.ai/v2/install | bash
 If the directory does not exist yet:
 
 ```bash
-git clone <this-repo-url> ~/.config/opencode
+git clone https://github.com/disaster37/opencode.git ~/.config/opencode
 ```
 
 If `~/.config/opencode` already exists and is not empty, clone into it in place:
@@ -34,7 +34,7 @@ If `~/.config/opencode` already exists and is not empty, clone into it in place:
 ```bash
 cd ~/.config/opencode
 git init
-git remote add origin <this-repo-url>
+git remote add origin https://github.com/disaster37/opencode.git
 git fetch
 git checkout -f -t origin/main
 ```
