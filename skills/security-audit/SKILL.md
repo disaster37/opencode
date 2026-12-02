@@ -41,7 +41,7 @@ Tokenize the supplied invocation on whitespace.
 | `--full` | `["full"]` |
 | `--diff --full` | `["diff:<base>", "full"]` |
 | `--diff --triage` | `["diff:<base>", "triage"]` |
-| `--fix` | `["baseline", "fix"]` |
+| `--fix` | `["full", "fix"]` |
 | `--fix --full` | `["full", "fix"]` |
 
 Reject these combinations before running scanners or writing a report, with a short error and a
@@ -49,9 +49,9 @@ suggestion to rerun with valid flags. If the run is non-interactive and cannot a
 choosing a scope:
 
 - `--triage --full` together.
-- `--fix --triage`: fix requires a clean baseline or full audit, not triage.
-- `--fix --diff`: fix requires a clean baseline or full audit, not diff.
-- `--fix` alone means `["baseline", "fix"]`; `--fix --full` means `["full", "fix"]`.
+- `--fix --triage`: fix requires the full audit scope, not triage.
+- `--fix --diff`: fix requires the full audit scope, not diff.
+- `--fix` alone implies the full audit scope: `["full", "fix"]`, identical to `--fix --full`.
 
 **`--fix` clean-tree gate (runs here, before any scanner or report write).** If the scope includes
 `fix`, run `git status --porcelain` immediately and ignore untracked entries under
@@ -276,6 +276,9 @@ BLOCK | SHIP-WITH-CAVEATS | CLEAR + one-line rationale.
 
 ## 6. `--fix` (only when requested)
 
+- `--fix` implies the full audit scope (`["full", "fix"]`): run all standard and full checks before
+  applying fixes, so fixes are based on the complete result. Reject `--fix --triage` and
+  `--fix --diff` in §0.
 - The clean-tree gate is in §0 and runs before any scanner or report write. Do not repeat or defer
   it here; if it refused, keep the report and apply no fixes.
 - Apply only minimal, localized fixes for confirmed Critical/High findings.
