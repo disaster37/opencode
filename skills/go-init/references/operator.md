@@ -26,10 +26,16 @@ exists (see below for ordering):
 
 ```bash
 # 1. Scaffold the Dagger module first (see "Dagger module").
+
+# install the Go SDK and create the module
+dagger module install dagger.io/sdk/go
 dagger module init go --name {{.AppName}} -y
-# merge templates/dagger/operator/dagger-module.toml into the generated
-# .dagger/modules/{{.AppName}}/dagger-module.toml, then overwrite main.go with
-# templates/dagger/operator/main.go
+
+# add the pinned operator-sdk module as a client of the module's scope, enable
+# the `dag` global, then overwrite main.go with templates/dagger/operator/main.go
+dagger module client add github.com/disaster37/dagger-library-go/operator-sdk@3.0.0 --sdk=go -y
+# in dagger.toml, under [sdks.go.scopes.".dagger/modules/{{.AppName}}".settings]:
+#   globalClient = true
 dagger generate -y
 
 # 2. Export the pinned CLIs, then generate the baseline in a temp dir.
@@ -207,7 +213,8 @@ return cond != nil && cond.Reason != "Initialize"
 
 ## Dagger module
 
-The module binds the pinned `dagger-library-go/operator-sdk@3.0.0` and exposes:
+The module binds the pinned `dagger-library-go/operator-sdk@3.0.0` module **client** (registered with
+`dagger module client add … --sdk=go`) and exposes:
 
 | Function | Purpose |
 | --- | --- |
@@ -219,13 +226,14 @@ The module binds the pinned `dagger-library-go/operator-sdk@3.0.0` and exposes:
 Pins: `sdkVersion=v1.39.2`, `kubeVersion=1.36.0`, `controllerGenVersion=v0.18.0`,
 `kustomizeVersion=v5.4.3`, `cleanCrdVersion=v0.1.9`, `opmVersion=v1.48.0`.
 
-`GetCli` wraps the generated `SDK().GetCli()`; the stable user-facing command is
-`dagger call {{.AppName}} --src . get-cli export --path ./bin`. The constructor
-takes `src *dagger.Directory`, so `--src .` belongs to the module/constructor,
-**before** the function path — not after it. If the wrapper is removed, the
-generated function is reachable as `dagger call {{.AppName}} sdk get-cli`
-(no `get-c-li` form — the GraphQL field is `getCli`). Flag placement can vary
-slightly by Dagger CLI version; verify with `dagger call --help`.
+`GetCli` wraps the generated `SDK().GetCLI()` — **capital `CLI`** — and the stable
+user-facing command is `dagger call {{.AppName}} --src . get-cli export --path ./bin`.
+The constructor takes `src *core.Directory`, so `--src .` belongs to the
+module/constructor, **before** the function path — not after it. There is no
+`dagger-module.toml` overlay to merge: the dependency is a module client recorded in
+`dagger.toml`, and the scope sets `globalClient = true` so `dag.OperatorSDK(...)`
+resolves. Flag placement can vary slightly by Dagger CLI version; verify with
+`dagger call --help`.
 
 ### OLM release vs default CI
 

@@ -61,6 +61,7 @@ Compute the substitution values and show the user a short file tree before writi
 - `{{.GoVersion}}` — Go toolchain version (e.g. `1.27`).
 - `{{.IsBinary}}` — `true` for the `cli` archetype, `false` for `library` (controls whether `cmd/` + `main.go` are created). Only the `cli`/`library` split uses it; `service` and `operator` use their own trees (see step 3) and do not set it.
 - `{{.DaggerModuleName}}` — PascalCase of the app name (e.g. `my-app` → `MyApp`); the exported **Go struct type** in `dagger/main.go`. It is *not* the Dagger module name.
+- `{{.DaggerPackageName}}` — the **Go package identifier** of the generated Dagger module (e.g. `my-app` → `my_app`, `demo` → `demo`): the app name with non-identifier characters replaced by `_`. The Go SDK generates `<pkg>.go` files with this package name, so the archetype `dagger/main.go` template must declare `package {{.DaggerPackageName}}` (the Dagger CLI v1 Go SDK no longer uses `package main`).
 - `{{.PackageName}}` — lowercase Go package identifier for the library root package (e.g. `my-app` → `myapp`; prefix `pkg` if it would start with a digit). Used only when `{{.IsBinary}}` = `false`.
 - `{{.HasUI}}` — `true` when a service includes the Nuxt UI (`web/`), else `false`.
 - `{{.ServicePort}}` — default HTTP listen address for the service, computed as `:8080`. It becomes the `defaultAddr` const in `internal/config`, i.e. the default for the `APP_ADDR` environment variable.
@@ -248,39 +249,59 @@ CLI, then overwrite the generated `main.go` with the archetype-specific template
 bindings *as templates* — they are produced by `dagger module init` / `dagger generate`. You **do** commit the generated
 bindings in the scaffolded repo (see the commit note below).
 
-Documented flow (Dagger CLI v1.0.0-beta.30, workspace + `dagger.toml`):
+Documented flow (verified against Dagger CLI v1.0.0-beta.30, workspace + `dagger.toml`):
 
 ```bash
-# once per workspace: install the Go SDK
+# once per workspace: install the Go SDK (creates dagger.toml if absent)
 dagger module install dagger.io/sdk/go
 
-# create the module (generates dagger.toml + .dagger/modules/<app>/ + go.mod + bindings)
+# create the module (generates .dagger/modules/<app>/ + go.mod + bindings)
 dagger module init go --name {{.AppName}} -y
 
-# overwrite the generated module source with the archetype template, then regenerate
+# create the module directory, then overwrite the generated source with the
+# archetype template and regenerated bindings:
+#   .dagger/modules/<app>/main.go   <- the chosen templates/dagger/**/main.go
+#   .dagger/modules/<app>/dagger-module.toml  (generation-owned; do not edit)
 dagger generate -y
 ```
 
-Choose the module source by archetype:
+The `--name` is the **Dagger module name** (kebab-case), the same value used for `dagger call {{.AppName}} <fn>`.
+The Go SDK generates the module source as `package <pkg>` (see `{{.DaggerPackageName}}`), **not** `package main`, and
+exposes the core API through `dagger.io/dagger/core` — so the archetype templates import `core`, use `core.NewContainer()`
+/ `core.NewCacheVolume()`, and take `ws *core.Workspace` in `New`. Binding generation fails with
+`import "dagger/<app>" is a program, not an importable package` if the module source is left as `package main`.
 
-- **CLI / library / service without UI** — overwrite `.dagger/modules/{{.AppName}}/main.go` with
-  `templates/dagger/main.go` (functions `lint`, `test`, `build`, `vuln`, `ci`, `release`).
-- **Service with UI** — overwrite with `templates/dagger/service/main.go`. Adds `frontend-test`; `build` and `release`
+Choose the module source by archetype (copy it over `.dagger/modules/{{.AppName}}/main.go`):
+
+- **CLI / library / service without UI** — `templates/dagger/main.go` (functions `lint`, `test`, `build`, `vuln`, `ci`, `release`).
+- **Service with UI** — `templates/dagger/service/main.go`. Adds `frontend-test`; `build` and `release`
   first generate the UI and copy it into `internal/web/static`, then run Go. Functions: `lint`, `frontend-test`,
   `test`, `build`, `vuln`, `ci`, `release`.
-- **Operator** — overwrite with `templates/dagger/operator/main.go`, then merge
-  `templates/dagger/operator/dagger-module.toml` into `.dagger/modules/{{.AppName}}/dagger-module.toml` (adds the
-  `operator-sdk` dependency from `github.com/disaster37/dagger-library-go/operator-sdk@3.0.0`). The constructor takes
-  `src *dagger.Directory`, so every invocation is `dagger call {{.AppName}} --src . <fn>`. It exposes the pinned CLI
-  via `get-cli`, envtest via `test`, and publishing via `release` — there is no Makefile.
+- **Operator** — `templates/dagger/operator/main.go`. The pinned operator-sdk module is added as a **module client**
+  (there is no `dagger-module.toml` overlay to merge — `dagger generate` owns `[[dependencies]]`):
 
-The module lives at `.dagger/modules/<app>/` with its own `go.mod` (`module dagger/<app>`); `dagger/main.go` imports
-`dagger/<app>/internal/dagger`, so the `--name` and the import path must stay in sync.
+  ```bash
+  # register the operator-sdk module in the demo-op scope, then enable the `dag` global
+  dagger module client add github.com/disaster37/dagger-library-go/operator-sdk@3.0.0 --sdk=go -y
+  # in dagger.toml, under [sdks.go.scopes.".dagger/modules/<app>".settings]:
+  #   globalClient = true
+  dagger generate -y
+  ```
+
+  The operator `main.go` builds the sdk object with `dag.OperatorSDK(src, clusterName, operatorsdk.OperatorSDKOpts{…})`
+  (the opts type is imported from `dagger/<app>/internal/dagger/clients/operator-sdk`), and calls
+  `m.operator().SDK().GetCLI()` (note the capital `CLI`). The constructor takes `src *core.Directory`, so every
+  invocation is `dagger call {{.AppName}} --src . <fn>`. It exposes the pinned CLI via `get-cli`, envtest via `test`,
+  and publishing via `release` — there is no Makefile.
+
+The module lives at `.dagger/modules/<app>/` with its own `go.mod` (`module dagger/<app>`); the generated
+`dagger.gen.go` and `cmd/<app>-dispatch/` import `dagger/<app>` and `dagger/<app>/internal/dagger`, so the `--name`
+and the import path must stay in sync.
 
 **Commit everything `dagger module init` produced** — `dagger.toml`, `dagger-module.toml`, `dagger.lock`, and
-`.dagger/modules/<app>/` including the generated `internal/dagger/` bindings and `go.sum`. Dagger does not regenerate
-these at runtime, and CI's `dagger call` needs them present after checkout. The scaffolded `.gitignore` therefore does
-**not** ignore `.dagger/`.
+`.dagger/modules/<app>/` including the generated `dagger.gen.go`, `internal/dagger/` bindings, `cmd/`, and `go.sum`.
+Dagger does not regenerate these at runtime, and CI's `dagger call` needs them present after checkout. The scaffolded
+`.gitignore` therefore does **not** ignore `.dagger/`.
 
 Then run the pipeline (non-operator archetypes):
 

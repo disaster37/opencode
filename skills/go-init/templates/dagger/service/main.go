@@ -1,9 +1,9 @@
-package main
+package {{.DaggerPackageName}}
 
 import (
 	"context"
 
-	"dagger/{{.AppName}}/internal/dagger"
+	"dagger.io/dagger/core"
 )
 
 // {{.DaggerModuleName}} is the Dagger module for this repository. Every build,
@@ -11,13 +11,14 @@ import (
 // The UI (web/) is generated and copied into internal/web/static before every
 // Go build that embeds it.
 type {{.DaggerModuleName}} struct {
-	Source *dagger.Directory
+	// +private
+	Source *core.Directory
 }
 
 // New is the module constructor. Dagger auto-populates the workspace.
 func New(
 	// The project source, auto-populated by Dagger.
-	ws *dagger.Workspace,
+	ws *core.Workspace,
 ) *{{.DaggerModuleName}} {
 	return &{{.DaggerModuleName}}{Source: ws.Directory("/")}
 }
@@ -35,30 +36,30 @@ const (
 
 // goBase returns the Go toolchain container with the source mounted and the
 // module cache persisted across runs.
-func (m *{{.DaggerModuleName}}) goBase(src *dagger.Directory) *dagger.Container {
-	return dag.Container().
+func (m *{{.DaggerModuleName}}) goBase(src *core.Directory) *core.Container {
+	return core.NewContainer().
 		From("golang:"+goVersion).
 		WithDirectory("/src", src).
 		WithWorkdir("/src").
-		WithMountedCache("/go/pkg/mod", dag.CacheVolume("gomod"))
+		WithMountedCache("/go/pkg/mod", core.NewCacheVolume("gomod"))
 }
 
 // uiBase returns the Node container with the web/ source mounted, dependencies
 // installed, and an npm cache. It is the shared base for lint/test/build of
 // the frontend.
-func (m *{{.DaggerModuleName}}) uiBase() *dagger.Container {
-	return dag.Container().
+func (m *{{.DaggerModuleName}}) uiBase() *core.Container {
+	return core.NewContainer().
 		From(nodeImage).
 		WithDirectory("/src/web", m.Source.Directory("web")).
 		WithWorkdir("/src/web").
-		WithMountedCache("/src/web/node_modules", dag.CacheVolume("npm")).
+		WithMountedCache("/src/web/node_modules", core.NewCacheVolume("npm")).
 		WithExec([]string{"sh", "-c", "if [ -f package-lock.json ]; then npm ci; else npm install; fi"})
 }
 
 // uiBuild generates the SPA and copies it into /src/internal/web/static (the
 // copy script creates that directory). The returned container holds the built
 // assets at /src/internal/web/static.
-func (m *{{.DaggerModuleName}}) uiBuild() *dagger.Container {
+func (m *{{.DaggerModuleName}}) uiBuild() *core.Container {
 	return m.uiBase().
 		WithExec([]string{"npm", "run", "build"})
 }
@@ -68,7 +69,7 @@ func (m *{{.DaggerModuleName}}) uiBuild() *dagger.Container {
 //
 // NOTE: the path is /src/internal/web/static — the copy script runs from
 // /src/web and writes ../internal/web/static, i.e. /src/internal/web/static.
-func (m *{{.DaggerModuleName}}) sourceWithUI() *dagger.Directory {
+func (m *{{.DaggerModuleName}}) sourceWithUI() *core.Directory {
 	return m.Source.WithDirectory(
 		"internal/web/static",
 		m.uiBuild().Directory("/src/internal/web/static"),
@@ -77,11 +78,11 @@ func (m *{{.DaggerModuleName}}) sourceWithUI() *dagger.Directory {
 
 // Lint runs golangci-lint and ESLint.
 func (m *{{.DaggerModuleName}}) Lint(ctx context.Context) (string, error) {
-	goOut, err := dag.Container().
+	goOut, err := core.NewContainer().
 		From(lintImage).
 		WithDirectory("/src", m.Source).
 		WithWorkdir("/src").
-		WithMountedCache("/go/pkg/mod", dag.CacheVolume("gomod")).
+		WithMountedCache("/go/pkg/mod", core.NewCacheVolume("gomod")).
 		WithExec([]string{"golangci-lint", "run", "./..."}).
 		Stdout(ctx)
 	if err != nil {
@@ -147,15 +148,15 @@ func (m *{{.DaggerModuleName}}) Ci(ctx context.Context) (string, error) {
 //
 // NOTE: GoReleaser needs the full git history (tags) and a clean checkout, so
 // this must run against a real clone with .git/ present, on a tag.
-func (m *{{.DaggerModuleName}}) Release(ctx context.Context, githubToken *dagger.Secret) (string, error) {
+func (m *{{.DaggerModuleName}}) Release(ctx context.Context, githubToken *core.Secret) (string, error) {
 	// Build a Go container that has goreleaser installed, then graft its Go
 	// toolchain and goreleaser binary into a Node container so the before
 	// hooks (npm) and the Go build both work.
-	goToolchain := dag.Container().
+	goToolchain := core.NewContainer().
 		From("golang:" + goVersion + "-bookworm").
 		WithExec([]string{"go", "install", "github.com/goreleaser/goreleaser/v2@" + goreleaserVersion})
 
-	return dag.Container().
+	return core.NewContainer().
 		From("node:"+nodeVersion+"-bookworm").
 		WithExec([]string{"apt-get", "update"}).
 		WithExec([]string{"apt-get", "install", "-y", "--no-install-recommends", "ca-certificates", "git"}).
@@ -165,9 +166,9 @@ func (m *{{.DaggerModuleName}}) Release(ctx context.Context, githubToken *dagger
 		WithEnvVariable("GOPATH", "/go").
 		WithDirectory("/src", m.Source).
 		WithWorkdir("/src").
-		WithMountedCache("/go/pkg/mod", dag.CacheVolume("gomod")).
-		WithMountedCache("/root/.cache/go-build", dag.CacheVolume("gobuild")).
-		WithMountedCache("/src/web/node_modules", dag.CacheVolume("npm")).
+		WithMountedCache("/go/pkg/mod", core.NewCacheVolume("gomod")).
+		WithMountedCache("/root/.cache/go-build", core.NewCacheVolume("gobuild")).
+		WithMountedCache("/src/web/node_modules", core.NewCacheVolume("npm")).
 		WithSecretVariable("GITHUB_TOKEN", githubToken).
 		WithExec([]string{"goreleaser", "release", "--clean"}).
 		Stdout(ctx)

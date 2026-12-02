@@ -1,21 +1,22 @@
-package main
+package {{.DaggerPackageName}}
 
 import (
 	"context"
 
-	"dagger/{{.AppName}}/internal/dagger"
+	"dagger.io/dagger/core"
 )
 
 // {{.DaggerModuleName}} is the Dagger module for this repository. Every build,
 // test, lint, and release step runs through it so local and CI results match.
 type {{.DaggerModuleName}} struct {
-	Source *dagger.Directory
+	// +private
+	Source *core.Directory
 }
 
 // New is the module constructor. Dagger auto-populates the workspace.
 func New(
 	// The project source, auto-populated by Dagger.
-	ws *dagger.Workspace,
+	ws *core.Workspace,
 ) *{{.DaggerModuleName}} {
 	return &{{.DaggerModuleName}}{Source: ws.Directory("/")}
 }
@@ -23,21 +24,21 @@ func New(
 const goVersion = "{{.GoVersion}}"
 
 // base returns the Go toolchain container with the source mounted.
-func (m *{{.DaggerModuleName}}) base() *dagger.Container {
-	return dag.Container().
+func (m *{{.DaggerModuleName}}) base() *core.Container {
+	return core.NewContainer().
 		From("golang:"+goVersion).
 		WithDirectory("/src", m.Source).
 		WithWorkdir("/src").
-		WithMountedCache("/go/pkg/mod", dag.CacheVolume("gomod"))
+		WithMountedCache("/go/pkg/mod", core.NewCacheVolume("gomod"))
 }
 
 // Lint runs golangci-lint.
 func (m *{{.DaggerModuleName}}) Lint(ctx context.Context) (string, error) {
-	return dag.Container().
+	return core.NewContainer().
 		From("golangci/golangci-lint:latest").
 		WithDirectory("/src", m.Source).
 		WithWorkdir("/src").
-		WithMountedCache("/go/pkg/mod", dag.CacheVolume("gomod")).
+		WithMountedCache("/go/pkg/mod", core.NewCacheVolume("gomod")).
 		WithExec([]string{"golangci-lint", "run", "./..."}).
 		Stdout(ctx)
 }
@@ -79,13 +80,13 @@ func (m *{{.DaggerModuleName}}) Ci(ctx context.Context) (string, error) {
 }
 
 // Release runs GoReleaser inside a container. Tag-driven; requires a GitHub token.
-func (m *{{.DaggerModuleName}}) Release(ctx context.Context, githubToken *dagger.Secret) (string, error) {
-	return dag.Container().
+func (m *{{.DaggerModuleName}}) Release(ctx context.Context, githubToken *core.Secret) (string, error) {
+	return core.NewContainer().
 		From("goreleaser/goreleaser:latest").
 		WithDirectory("/src", m.Source).
 		WithWorkdir("/src").
-		WithMountedCache("/go/pkg/mod", dag.CacheVolume("gomod")).
-		WithMountedCache("/root/.cache/go-build", dag.CacheVolume("gobuild")).
+		WithMountedCache("/go/pkg/mod", core.NewCacheVolume("gomod")).
+		WithMountedCache("/root/.cache/go-build", core.NewCacheVolume("gobuild")).
 		WithSecretVariable("GITHUB_TOKEN", githubToken).
 		WithExec([]string{"goreleaser", "release", "--clean"}).
 		Stdout(ctx)
