@@ -1,15 +1,15 @@
 # opencode
 
 A single source of truth for my OpenCode global setup. Clone this repository into `~/.config/opencode` and OpenCode
-picks up the agents, commands, skill, MCP servers, and providers defined here.
+picks up the agents, commands, skills, MCP servers, and providers defined here.
 
 ## What's included
 
 | Category | Contents |
 | --- | --- |
-| Agents | `orchestrator`, `architect`, `coder`, `code-reviewer`, `security` |
-| Commands | `/full-cycle`, `/go-init` |
-| Skill | go-init — scaffold a Go repo (cli, library, service, operator) with a clean-architecture layout and Dagger pipeline |
+| Agents | `orchestrator`, `architect`, `coder`, `code-reviewer`, `security` (executes `/security-audit`; zero-trust, evidence-based) |
+| Commands | `/full-cycle`, `/go-init`, `/security-audit` |
+| Skills | go-init — scaffold a Go repo (cli, library, service, operator) with a clean-architecture layout and Dagger pipeline; security-audit — deep evidence-based audit (Go + Node first-class) |
 | MCP servers | `context7` (remote), `playwright` (local), `headroom` (local) |
 | Providers | `byteplus`, `headroom` (plus the built-in `llmgateway`) |
 
@@ -73,14 +73,19 @@ printf '%s' '<your-byteplus-key>' > ~/.config/opencode/secrets/byteplus.key
 | `architect` | all | `llmgateway/deepseek-v4-pro` | Stress-tests designs and writes implementation-ready plans. |
 | `coder` | all | `llmgateway/deepseek-v4.1-flash` | Implements changes, then simplifies them. |
 | `code-reviewer` | all | `llmgateway/deepseek-v4-pro` | Code review and OWASP/CWE security audit. |
-| `security` | all | `llmgateway/deepseek-v4.1-flash-cyber` | Full zero-trust security audit. |
+| `security` | all | `llmgateway/deepseek-v4.1-flash-cyber` | Executes `/security-audit` (zero-trust, evidence-based). |
 
 ### Commands
 
 - `/full-cycle` — plan → code+simplify → review+audit, driven by the `orchestrator`.
 - `/go-init <module-path>` — scaffold a new Go repository using the `go-init` skill.
+- `/security-audit [path] [--diff [base]] [--triage] [--full] [--fix]` — deep severity-ranked security audit.
 
-### Skill
+### Skills
+
+The `security-audit` skill holds the audit procedure and references (`go`, `node`, `supply-chain`,
+`appsec`), loaded by the `security` agent. It writes a severity-ranked report to
+`.opencode/audits/`; target repositories may want to gitignore that directory.
 
 The `go-init` skill scaffolds a Go project with a Dagger pipeline, CI, and release automation, in one of four
 archetypes. **cli** generates a thin `cmd/` entrypoint wiring `internal/{domain,repository,service,handler,config}`.
