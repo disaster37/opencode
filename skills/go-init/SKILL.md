@@ -85,10 +85,22 @@ them only when a real need appears, never to fill out the tree.
 
 - `templates/main.go` → `cmd/<app>/main.go` for binary apps.
 - `templates/internal/**` → `internal/**`.
-- Every other template → the repository root.
+- Every other template → the repository root, **except** `templates/library/**`, which is used only in library mode (see below).
 - `templates/dagger/main.go` is consumed by step 4 (the Dagger module); it is **not** copied into the app module.
 
 For a library (`{{.IsBinary}}` = `false`):
+
+```
+<app>/
+├── {{.PackageName}}.go       stable public API (from templates/library/package.go)
+├── internal/
+│   ├── domain/               entities, repository interfaces, sentinel errors
+│   ├── repository/           storage implementations
+│   └── service/              use cases and business rules
+├── go.mod, Makefile, .golangci.yml, .goreleaser.yml, .gitignore, .editorconfig
+├── README.md, CONTRIBUTING.md, AGENTS.md   (library variants)
+└── .github/                  workflows, Dependabot, CODEOWNERS, PR template
+```
 
 - Omit `cmd/<app>/`, `internal/handler/`, and `internal/config/`.
 - Copy `templates/library/README.md`, `templates/library/CONTRIBUTING.md`, and `templates/library/AGENTS.md` over the
@@ -150,6 +162,13 @@ go vet ./...
 go test -race ./...
 # if the Dagger engine is reachable:
 dagger call {{.AppName}} ci
+```
+
+For a library (`{{.IsBinary}}` = `false`), also verify the public package landed at the root under the right name:
+
+```bash
+test -f {{.PackageName}}.go
+grep -q '^package {{.PackageName}}$' {{.PackageName}}.go
 ```
 
 If `go mod tidy` is needed for the template dependencies (urfave/cli, logrus), run it; report network failures honestly.
