@@ -8,8 +8,8 @@ across machines.
 
 Before writing container logic, choose a module in this order and **record the decision in a comment**:
 
-1. **Prefer `github.com/disaster37/dagger-library-go` (v3) modules first** (`golang`, `operator-sdk`, `image`,
-   `git-module`, `codecov`, `helm`).
+1. **Prefer `github.com/disaster37/dagger-library-go` modules first** (`golang@v0.0.24`, `operator-sdk@2.0.20`,
+   `image`, `git-module`, `codecov`, `helm`). Pin the **published tags**; the `3.0.0`/v3 refs are not tags.
 2. **Then search `https://daggerverse.dev/search`** for the best existing module.
 3. **Only then implement a local function**, documenting why no existing module fit.
 
@@ -19,9 +19,9 @@ The local modules below are therefore **thin composition layers** over these lib
 
 | Module | Source | Used for | Why |
 | --- | --- | --- | --- |
-| golang | `github.com/disaster37/dagger-library-go/golang@3.0.0` | Go toolchain image, golangci-lint, govulncheck, gofumpt, private-module support, build | First-party library; resolves the toolchain from `go.mod` and provides caching + private modules. |
+| golang | `github.com/disaster37/dagger-library-go/golang@v0.0.24` | Go toolchain image, golangci-lint, govulncheck, gofumpt, private-module support, build | First-party library; resolves the toolchain from `go.mod` and provides caching + private modules. |
 | nodejs | `github.com/Dudesons/daggerverse/nodejs@v0.8.0` | Nuxt `install`/`lint`/`test`/`run build:nuxt`, `.output/public` export | Best daggerverse module for Node pipelines; exposes exactly the functions the UI build needs. |
-| operator-sdk | `github.com/disaster37/dagger-library-go/operator-sdk@3.0.0` | operator-sdk/controller-gen/kustomize/opm CLIs, envtest, OLM release | First-party library; pins the operator toolchain. |
+| operator-sdk | `github.com/disaster37/dagger-library-go/operator-sdk@2.0.20` | operator-sdk/controller-gen/kustomize/opm CLIs, envtest, OLM release | First-party library; pins the operator toolchain. |
 | (local) GoReleaser wrapper | `goreleaser/goreleaser` image | tag-driven release with `GITHUB_TOKEN` | **Gap:** `github.com/goreleaser/goreleaser@v2.10.2` exists but its `run(context, args)` has no secret/token input, so a thin local wrapper injects the token as a Dagger secret. |
 
 > **`node` vs `nodejs`:** `github.com/Dudesons/daggerverse/node@v0.7.0` was the first choice, but its root object is
@@ -120,10 +120,21 @@ m.golang().Container().
 	Stdout(ctx)
 ```
 
-`dag.Golang(src *core.Directory, opts ...golangclient.GolangOpts)` resolves the toolchain from `go.mod` and returns an
-object whose `Container()` already mounts the source, the module cache, the build cache, and any private-module
-configuration. `Lint(ctx)`/`Vulncheck(ctx)` return `(string, error)`; `Build(opts…)`/`Ci(opts…)` return a `*Directory`;
-`Test(opts…)` returns a `*File`; `WithSource(src)` re-binds the source (used by the service `Build`).
+`dag.Golang(src *core.Directory, opts ...golangclient.GolangOpts) *Golang` resolves the toolchain from `go.mod` and
+returns an object whose `Container()` (an exposed field) already mounts the source at `/src`, the module cache, the
+build cache, and any private-module configuration. The v0.0.24 surface is:
+
+- `Container() *core.Container` — the configured toolchain container (workdir `/src`).
+- `Lint(ctx, opts ...GolangLintOpts) (string, error)` — golangci-lint.
+- `Vulncheck(ctx) (string, error)` — govulncheck.
+- `Build(opts ...GolangBuildOpts) *core.Directory`.
+- `Test(ctx, opts ...GolangTestOpts) (string, error)` — **returns a `string`, not a `*File`** (it runs `go test` and
+  returns stdout).
+- `Format() *core.Directory`.
+- `Bench`, `ModVersion`, `WithPrivate`, `WithPrivateLoad` — not used by the scaffold.
+
+There is **no `Ci` and no `WithSource`** in v0.0.24 (those existed only on the unpublished v3 branch). The scaffold's
+`Ci` is composed locally, and the service re-binds the source by mounting it over the container's `/src` workdir.
 
 
 ## Why one pipeline
@@ -161,7 +172,7 @@ func (m *<DaggerModuleName>) sourceWithUI() *core.Directory {
 | `Lint` | `Golang.Lint` then `ui().Lint().Do(ctx)` (ESLint). |
 | `FrontendTest` | `ui().Run(["typecheck"]).Test().Do(ctx)` (typecheck + Vitest). |
 | `Test` | `go test -race -cover ./...` on `Golang.Container()` against the raw source (the checked-in placeholder satisfies the embed). |
-| `Build` | `Golang.WithSource(sourceWithUI()).Container()` then `CGO_ENABLED=0 go build -trimpath ./...`. |
+| `Build` | `Golang.Container().WithDirectory("/src", sourceWithUI())` then `CGO_ENABLED=0 go build -trimpath ./...` (v0.0.24 has no `WithSource`). |
 | `Vuln` | `Golang.Vulncheck`. |
 | `Ci` | `lint → frontend-test → test → build → vuln` (fail-fast). |
 | `Release` | `sourceWithUI()` then GoReleaser in the official image with `GITHUB_TOKEN` as a secret (Go-only container). |
@@ -197,11 +208,11 @@ a real clone with `.git/` present, on a tag.**
 ## Operator module
 
 The operator archetype overwrites the module with `templates/dagger/operator/main.go`. The pinned
-`operator-sdk` module (`github.com/disaster37/dagger-library-go/operator-sdk@3.0.0`) is added as a **module client**,
+`operator-sdk` module (`github.com/disaster37/dagger-library-go/operator-sdk@2.0.20`) is added as a **module client**,
 not via a `dagger-module.toml` overlay — `dagger generate` owns `[[dependencies]]` and replaces manual edits:
 
 ```bash
-dagger module client add github.com/disaster37/dagger-library-go/operator-sdk@3.0.0 --sdk=go -y
+dagger module client add github.com/disaster37/dagger-library-go/operator-sdk@2.0.20 --sdk=go -y
 ```
 
 This records the client in `dagger.toml` under `[sdks.go.scopes.".dagger/modules/<app>"]` and pins it in `dagger.lock`.
@@ -249,9 +260,9 @@ Flag placement can vary slightly by Dagger CLI version; verify with `dagger call
 `kustomizeVersion v5.4.3`, `cleanCrdVersion v0.1.9`, `opmVersion v1.48.0`.
 
 There is **no Makefile**: every generate/format/lint/test/release step routes through this module. The generated client
-signatures were verified with `dagger generate -y` against CLI v1.0.0-beta.30: `operatorsdk.New(src *Directory,
-clusterName string, opts ...OperatorSDKOpts) *OperatorSDK`, `SDK().GetCLI() *Directory`,
-`Golang().Test(opts ...OperatorSDKGolangTestOpts) *File`, and `Release(version, registry, repository string,
-opts ...OperatorSDKReleaseOpts) *OperatorSDK`. Note the method is **`GetCLI`** (capital `CLI`) and the constructor's
-second argument is a cluster/project name. The default `CI` does not run OLM e2e (it needs a real cluster); add a
-dedicated job if required.
+signatures were verified with `dagger generate -y` against CLI v1.0.0-beta.30 and the tag `2.0.20` (= commit
+`e205189…`): `dag.OperatorSDK(src *Directory, clusterName string, opts ...OperatorSDKOpts) *OperatorSDK`,
+`SDK().GetCLI() *Directory`, `Golang().Test(opts ...OperatorSDKGolangTestOpts) *File`, and `Release(version, registry,
+repository string, opts ...OperatorSDKReleaseOpts) *OperatorSDK`. Note the module source function is `GetCLi`, but the
+generated module-client method is **`GetCLI`** (capital `CLI`), and the constructor's second argument is a
+cluster/project name. The default `CI` does not run OLM e2e (it needs a real cluster); add a dedicated job if required.

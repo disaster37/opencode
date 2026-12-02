@@ -1,14 +1,12 @@
 # {{.AppName}}
 
-{{.AppName}}
-
 A Go HTTP API with a Nuxt 4 + Nuxt UI single-page app embedded in the binary.
 
 ## Quickstart
 
 ```bash
 # build the UI once so the embedded assets are real (optional for API-only work)
-npm --prefix web install
+npm --prefix web ci               # or: npm --prefix web install when there is no lockfile
 npm --prefix web run build
 
 # run the server (serves the API and the embedded UI)
@@ -18,6 +16,9 @@ go run ./cmd/{{.AppName}}
 # or run the whole pipeline (lint, UI checks, tests, build, vuln) through Dagger
 dagger call {{.AppName}} ci
 ```
+
+> The Dagger path installs the UI with `npm install` (the `nodejs` module has no lockfile detection); the
+> `Dockerfile` and local commands prefer `npm ci` when `web/package-lock.json` exists.
 
 Open <http://localhost:8080>.
 

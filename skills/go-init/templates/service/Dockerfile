@@ -17,7 +17,7 @@ RUN npm --prefix web run build
 RUN test -f /src/internal/web/static/index.html
 
 # --- Go stage: embed the static dir and build a static binary ----------------
-FROM golang:1.27-alpine AS build
+FROM golang:{{.GoVersion}}-alpine AS build
 WORKDIR /src
 
 COPY go.mod go.sum* ./

@@ -96,7 +96,9 @@ func doCreate{{.Kind}}Step() test.TestStep[*{{.GroupPackage}}v1.{{.Kind}}] {
 
 			// Status must be updated by the multiphase reconciler
 			assert.NotEmpty(t, cr.Status.PhaseName)
-			assert.False(t, *cr.Status.IsOnError)
+			if assert.NotNil(t, cr.Status.IsOnError) {
+				assert.False(t, *cr.Status.IsOnError)
+			}
 
 			return nil
 		},
@@ -154,7 +156,9 @@ func doUpdate{{.Kind}}Step() test.TestStep[*{{.GroupPackage}}v1.{{.Kind}}] {
 			assert.NotEmpty(t, cm.ManagedFields)
 
 			assert.NotEmpty(t, cr.Status.PhaseName)
-			assert.False(t, *cr.Status.IsOnError)
+			if assert.NotNil(t, cr.Status.IsOnError) {
+				assert.False(t, *cr.Status.IsOnError)
+			}
 
 			return nil
 		},

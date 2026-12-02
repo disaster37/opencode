@@ -74,8 +74,9 @@ Prefer these over hand-rolled equivalents, and prefer the standard library over 
 
 When adding any Dagger functionality, choose in this order and **record the decision in a comment**:
 
-1. **Prefer `github.com/disaster37/dagger-library-go` (v3) modules first** (`golang`, `operator-sdk`, `image`,
-   `git-module`, `codecov`, `helm`).
+1. **Prefer `github.com/disaster37/dagger-library-go` modules first** (`golang@v0.0.24`, `operator-sdk@2.0.20`,
+   `image`, `git-module`, `codecov`, `helm`). Use the **published tags**: `golang` is published as `v0.0.24` and
+   `operator-sdk` as `2.0.20` (the `v3.0.0`/"v3 branch" refs do not exist as tags and will not resolve for users).
 2. **Then search `https://daggerverse.dev/search`** for the best existing module.
 3. **Only then implement a local function**, documenting why no existing module fit.
 
@@ -83,9 +84,9 @@ The scaffold's Dagger modules are **thin composition layers** over these librari
 
 | Module | Source | Used for | Why |
 | --- | --- | --- | --- |
-| golang | `github.com/disaster37/dagger-library-go/golang@3.0.0` | Go toolchain, lint, test, vulncheck, build | First-party library; toolchain from `go.mod`, caching, private modules. |
+| golang | `github.com/disaster37/dagger-library-go/golang@v0.0.24` | Go toolchain, lint, test, vulncheck, build | First-party library; toolchain from `go.mod`, caching, private modules. |
 | nodejs | `github.com/Dudesons/daggerverse/nodejs@v0.8.0` | Nuxt install/lint/test/`build:nuxt` | Best daggerverse Node module; identical API to `Dudesons/node` but a non-colliding object name. |
-| operator-sdk | `github.com/disaster37/dagger-library-go/operator-sdk@3.0.0` | operator CLI, envtest, OLM release | First-party library; pins the operator toolchain. |
+| operator-sdk | `github.com/disaster37/dagger-library-go/operator-sdk@2.0.20` | operator CLI, envtest, OLM release | First-party library; pins the operator toolchain. |
 | (local) GoReleaser wrapper | `goreleaser/goreleaser` image | tag-driven release | **Gap:** `github.com/goreleaser/goreleaser@v2.10.2` has no secret/token input on `run`, so a thin wrapper injects `GITHUB_TOKEN` as a Dagger secret. |
 
 Two local functions are deliberate glue the libraries do not provide: the `-race` test wrapper (the golang library's
@@ -111,7 +112,8 @@ When the service ships a UI, follow `references/webapp.md` and the rules below:
 - Every step applies with a stable Server-Side Apply `FieldManager` (`common.FieldManager`). Changing it orphans every
   field applied under the old name — treat it as part of the API contract.
 - Do **not** hand-roll finalizer logic; declare `shared.FinalizerName` and let the multiphase reconciler drive it.
-- `InjectTypeMeta` is mandatory on builder-constructed objects: SSA rejects patches without `apiVersion`/`kind`.
+- `InjectTypeMeta` is a safety net on builder-constructed objects: SSA rejects patches without `apiVersion`/`kind`, so
+  it fills them from the scheme if a builder forgot. The sample builders already set `TypeMeta` explicitly.
 - envtest has **no kubelet** and no operand controllers, so the `Ready` condition never becomes `True`. Wait for the
   reason to leave `Initialize`, not for `Ready=True`.
 - The CRD plural marker (`+kubebuilder:resource:path={{.KindLower}}s`) must match RBAC markers and the sample, or

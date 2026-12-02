@@ -33,7 +33,7 @@ dagger module init go --name {{.AppName}} -y
 
 # add the pinned operator-sdk module as a client of the module's scope, enable
 # the `dag` global, then overwrite main.go with templates/dagger/operator/main.go
-dagger module client add github.com/disaster37/dagger-library-go/operator-sdk@3.0.0 --sdk=go -y
+dagger module client add github.com/disaster37/dagger-library-go/operator-sdk@2.0.20 --sdk=go -y
 # in dagger.toml, under [sdks.go.scopes.".dagger/modules/{{.AppName}}".settings]:
 #   globalClient = true
 dagger generate -y
@@ -174,8 +174,10 @@ common.InjectTypeMeta(r.Client().Scheme(), expected)
 read.SetExpectedObjects([]*corev1.ConfigMap{expected})
 ```
 
-`InjectTypeMeta` is mandatory: Server-Side Apply rejects patches without
-`apiVersion`/`kind`, and builder-constructed objects have none.
+`InjectTypeMeta` is a safety net: Server-Side Apply rejects patches without
+`apiVersion`/`kind`, so it fills them from the scheme if a builder forgot. The
+sample builders already set `TypeMeta` explicitly, and the helper leaves objects
+with a non-empty kind untouched.
 
 ### SSA FieldManager
 
@@ -213,7 +215,7 @@ return cond != nil && cond.Reason != "Initialize"
 
 ## Dagger module
 
-The module binds the pinned `dagger-library-go/operator-sdk@3.0.0` module **client** (registered with
+The module binds the pinned `dagger-library-go/operator-sdk@2.0.20` module **client** (registered with
 `dagger module client add … --sdk=go`) and exposes:
 
 | Function | Purpose |
@@ -226,7 +228,8 @@ The module binds the pinned `dagger-library-go/operator-sdk@3.0.0` module **clie
 Pins: `sdkVersion=v1.39.2`, `kubeVersion=1.36.0`, `controllerGenVersion=v0.18.0`,
 `kustomizeVersion=v5.4.3`, `cleanCrdVersion=v0.1.9`, `opmVersion=v1.48.0`.
 
-`GetCli` wraps the generated `SDK().GetCLI()` — **capital `CLI`** — and the stable
+`GetCli` wraps the generated `SDK().GetCLI()` — **capital `CLI`** (the source function is `GetCLi`, but the generated
+module-client method is spelled `GetCLI`; verified with `dagger generate` against CLI v1.0.0-beta.30) — and the stable
 user-facing command is `dagger call {{.AppName}} --src . get-cli export --path ./bin`.
 The constructor takes `src *core.Directory`, so `--src .` belongs to the
 module/constructor, **before** the function path — not after it. There is no
@@ -252,7 +255,9 @@ slower and flakier than envtest.
   `kubeVersion`; a local run needs `setup-envtest`.
 - **operator-sdk CLI version** — always sourced from `get-cli`; a global install
   may be a different major and emit an incompatible layout.
-- **`GetCli` spelling** — the generated method is `GetCli` on the `SDK()`
-  sub-object (capital `C`, lower `li`), not `GetCLi`.
+- **`GetCli` spelling** — the module source function is `GetCLi`, but the generated
+  module-client method on the `SDK()` sub-object is `GetCLI` (capital `CLI`). The
+  CLI command is `get-cli`. Verified by generating the client with CLI
+  v1.0.0-beta.30; do not hand-write `GetCLi` in the template.
 - **Namespace/capability detection** — intentionally omitted; add it explicitly
   if your operator needs to vary its steps by cluster capabilities.

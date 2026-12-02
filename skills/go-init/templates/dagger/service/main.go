@@ -93,9 +93,12 @@ func (m *{{.DaggerModuleName}}) Test(ctx context.Context) (string, error) {
 		Stdout(ctx)
 }
 
-// Build compiles all packages with the generated UI embedded.
+// Build compiles all packages with the generated UI embedded. The golang
+// client has no WithSource in the pinned version, so the source-with-UI is
+// mounted over the container's workdir (/src) directly.
 func (m *{{.DaggerModuleName}}) Build(ctx context.Context) (string, error) {
-	return m.golang().WithSource(m.sourceWithUI()).Container().
+	return m.golang().Container().
+		WithDirectory("/src", m.sourceWithUI()).
 		WithEnvVariable("CGO_ENABLED", "0").
 		WithExec([]string{"go", "build", "-trimpath", "./..."}).
 		Stdout(ctx)

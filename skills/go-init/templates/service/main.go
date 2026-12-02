@@ -32,15 +32,16 @@ func main() {
 	greetings := service.NewGreetingService(repo, cfg.GreetingPrefix)
 	httpHandler := handler.NewHTTP(greetings)
 
-	mux := http.NewServeMux()
-	// The HTTP adapter owns the API routes; the SPA handler is the fallback
-	// for everything else so client-side routes render the embedded UI.
-	mux.Handle("/", httpHandler.Handler(web.SPAHandler()))
-
+	// The HTTP adapter owns the API routes; the SPA handler is the fallback for
+	// everything else so client-side routes render the embedded UI. The adapter
+	// already returns a routed handler, so no outer mux is needed.
 	server := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           mux,
+		Handler:           httpHandler.Handler(web.SPAHandler()),
 		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      15 * time.Second,
+		IdleTimeout:       60 * time.Second,
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

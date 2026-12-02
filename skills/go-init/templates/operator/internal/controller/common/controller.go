@@ -14,12 +14,12 @@ import (
 // under the old name, so treat it as part of the API contract.
 const FieldManager = "{{.ProjectName}}"
 
-// InjectTypeMeta sets apiVersion/kind (TypeMeta) on the given objects using the
-// provided scheme. Server-Side Apply requires apiVersion and kind to be present
-// in the apply patch; objects built without TypeMeta are rejected by the API
-// server. Objects that already carry a non-empty kind are left untouched, and
-// objects the scheme cannot resolve are skipped instead of failing the
-// reconcile.
+// InjectTypeMeta is a safety net that sets apiVersion/kind (TypeMeta) on the
+// given objects using the provided scheme. Server-Side Apply requires apiVersion
+// and kind in the apply patch, so this guards against a builder that forgets to
+// set them; the sample builders set TypeMeta explicitly. Objects that already
+// carry a non-empty kind are left untouched, and objects the scheme cannot
+// resolve are skipped instead of failing the reconcile.
 func InjectTypeMeta[T client.Object](scheme *runtime.Scheme, objs ...T) {
 	for _, obj := range objs {
 		v := reflect.ValueOf(obj)

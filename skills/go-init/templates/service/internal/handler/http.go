@@ -24,6 +24,10 @@ func NewHTTP(greetings *service.GreetingService) *HTTP {
 	return &HTTP{greetings: greetings}
 }
 
+// maxRequestBodyBytes caps the JSON request body so a client cannot exhaust
+// memory with an unbounded POST.
+const maxRequestBodyBytes = 1 << 20 // 1 MiB
+
 // createGreetingRequest is the POST /api/v1/greetings body.
 type createGreetingRequest struct {
 	Name string `json:"name"`
@@ -80,6 +84,7 @@ func (h *HTTP) listGreetings(w http.ResponseWriter, r *http.Request) {
 
 func (h *HTTP) createGreeting(w http.ResponseWriter, r *http.Request) {
 	var req createGreetingRequest
+	r.Body = http.MaxBytesReader(w, r.Body, maxRequestBodyBytes)
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeJSON(w, http.StatusBadRequest, errorResponse{Error: "invalid request body"})
 		return
@@ -112,11 +117,15 @@ func toResponse(g domain.Greeting) greetingResponse {
 	return greetingResponse{Message: g.Message, CreatedAt: g.CreatedAt}
 }
 
-// writeJSON writes v as JSON with the given status.
+// writeJSON writes v as JSON with the given status. The status and headers are
+// already committed by the time the body is encoded, so an encode error can
+// only be logged, not surfaced to the client.
 func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(v)
+	if err := json.NewEncoder(w).Encode(v); err != nil {
+		logrus.WithError(err).Error("failed to encode response body")
+	}
 }
 
 // statusRecorder captures the response status for logging.
