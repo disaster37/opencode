@@ -3,11 +3,11 @@
   "model": "llmgateway/deepseek-v4-pro",
   // small_model (V1) -> built-in title agent override
   "agents": {
-    "general": {
-      "model": "llmgateway/deepseek-v4-flash"
-    },                                        
+    "title": {
+      "model": "llmgateway/deepseek-v4.1-flash"
+    },
     "explore": {                                                                                                  
-      "model": "github-copilot/gpt-6-luna"                                                                        
+      "model": "llmgateway/deepseek-v4.1-flash"                                                                        
     },  
     "orchestrator": {
       "model": "llmgateway/deepseek-v4.1-flash"
